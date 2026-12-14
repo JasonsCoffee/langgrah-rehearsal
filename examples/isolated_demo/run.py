@@ -16,6 +16,7 @@ from threading import Barrier
 from unity_coder.adapters.unity.transport import BridgeTransport, local_http
 from unity_coder.adapters.unity import UnityAdapter
 from unity_coder.core.contracts import load_contract
+from unity_coder.core.ownership import confined_path
 from unity_coder.core.workspaces import git
 from unity_coder.core.verification import VerificationRequest
 from unity_coder.core.verification import VerificationResult
@@ -28,7 +29,12 @@ from unity_coder.core.integration import shared_failure
 
 ROOT = Path(os.environ['DEMO_ROOT']).resolve()
 HOST = Path(os.environ['UNITY_HOST']).resolve()
-GAME = HOST / 'Assets/JJGame/monopoly'
+mount = os.environ.get('DEMO_GAME_MOUNT', '')
+if not mount.startswith('Assets/'):
+    raise ValueError('Set DEMO_GAME_MOUNT to a directory below Assets/')
+GAME = confined_path(HOST, mount)
+if GAME != HOST / mount or not GAME.is_dir():
+    raise ValueError('Expected an existing game mount without redirects')
 PORT = int(os.environ.get('UNITY_BRIDGE_PORT', '49166'))
 ATTEMPT = os.environ.get('DEMO_ATTEMPT', '1')
 PREFIX = 'Editor/Script/FrameworkDemo'

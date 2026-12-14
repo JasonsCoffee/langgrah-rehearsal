@@ -25,6 +25,9 @@ that adapter, not assumptions in the design.
 | [adapters.md](adapters.md) | What varies per stack; core versus adapter |
 | [decisions.md](decisions.md) | Decision log with rationale and rejected alternatives |
 | [dev-environment.md](dev-environment.md) | Workstation setup: interpreter pinning, toolchain, dev server, Windows tuning |
+| [runtime-resilience.md](runtime-resilience.md) | Model output, context, feedback and owner-reconciliation amendments |
+| [codex-worker-backend.md](codex-worker-backend.md) | Optional session isolation, usage and authorization |
+| [backend-consolidation.md](backend-consolidation.md) | Backend composition, evidence handling and migration |
 
 ## Reading order
 
@@ -33,10 +36,10 @@ Start with `boundary-contract.md`. Everything else assumes its vocabulary:
 
 ## Status
 
-Application began 2026-11-16. D-19 through D-27 adopt the reviewed extensions;
+Application began 2026-11-16. D-19 through D-32 adopt the reviewed extensions;
 the original D-01 through D-18 entries remain unchanged historical decisions.
-HANDOFF.md records actual implementation and acceptance status. The superseded
-wireframe must be rebuilt; it is not a reference implementation.
+HANDOFF.md records actual implementation and acceptance status. The original
+wireframe was retired. The current package contains the active executor.
 
 Open items are listed at the end of each document and consolidated in
 `decisions.md`.

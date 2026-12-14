@@ -2,10 +2,8 @@
   "noEngineReferences": false,
   "autoReferenced": true,
   "references": [
-    "jj.UnityOperator.Editor",
     "UnityEditor.TestRunner",
-    "UnityEngine.TestRunner",
-    "jj.Json.Runtime"
+    "UnityEngine.TestRunner"
   ],
   "name": "Framework.Verification.Editor",
   "includePlatforms": [

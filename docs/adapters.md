@@ -179,6 +179,9 @@ WebGL async resource APIs. Use existing bifrost, Navigator/VVMP, event, schedule
 resource, and pool capabilities before introducing alternatives. Placeholder
 identities and _placeHolder naming are part of the asset contract.
 
+For current deployments see [Unity host migration](backend-consolidation.md#unity-host-migration).
+The host owns command registration. The original host used the following setup.
+
 The packaged FrameworkVerify helper must be installed only in the dedicated
 host's game-local Editor/test assembly with references to Unity Operator,
 UnityEditor.TestRunner, UnityEngine.TestRunner, and the installed Newtonsoft
@@ -228,7 +231,8 @@ identity and the exact serialized token are checked; frozen metadata hashes
 remain mandatory. Without that explicit mapping, differing identities fail.
 Plain Unity metadata retains the original direct equality rule.
 
-See examples/visual_baseline/README.md for the launch instructions, environment
+See the Harness archive at tools/legacy-unity/examples/visual_baseline/README.md
+for the launch instructions, environment
 selectors and preparation sequence. ArtistAsset records the reference, purpose,
 dimensions, transparency, variants, import settings, usage and later replacement
 criteria. The observed fixture is a reviewable baseline, not game feature

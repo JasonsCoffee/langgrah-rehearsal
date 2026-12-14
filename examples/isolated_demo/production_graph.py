@@ -32,7 +32,8 @@ def main() -> None:
     state = demo.ROOT / "production-state"
     budget = BudgetLedger(state,run_id,input_limit=100000,output_limit=32768,max_cycles=3,max_added_units=2)
     workers = ModelCodingWorkers(contract,ModelCalls(ModelClient(settings.coder,timeout=120),budget,run_id),
-                                  ModelCalls(ModelClient(settings.judge,timeout=120),budget,run_id))
+                                  ModelCalls(ModelClient(settings.judge,timeout=120),budget,run_id),
+                                  max_output_tokens=4096)
     transport = demo.BridgeTransport(demo.HOST,ports=(demo.PORT,),timeout=180)
     ladder = VerificationLadder(rules,transport)
     def preflight():

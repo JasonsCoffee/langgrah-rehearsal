@@ -1,12 +1,11 @@
 // Install only in the authorized game's existing Editor/test assembly.
-// Requires its existing Unity Operator, Newtonsoft.Json and TestRunner references.
+// Requires Newtonsoft.Json and TestRunner. The host supplies command registration.
 // Does not start/quit an editor, install packages, or modify shared source.
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using jj.UnityOperator.Editor;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEditor.Compilation;
@@ -15,38 +14,19 @@ using UnityEngine;
 
 namespace UnityCoder
 {
-    public sealed class FrameworkVerifyCapabilitiesCommand : IUnityOpCommand
+    [InitializeOnLoad]
+    public static class UnityCoderVerifier
     {
-        public string CommandName => "FrameworkVerifyCapabilities";
-        public string Execute(string json)
+        public static JObject Capabilities()
         {
-            return CommandResult.SuccessWithData(new JObject {
+            return new JObject {
                 ["protocol"] = 1, ["command"] = "FrameworkVerify",
                 ["modes"] = new JArray("compile", "tests"),
                 ["ready"] = !EditorApplication.isCompiling && !EditorApplication.isUpdating,
                 ["active_ticket"] = SessionState.GetString("UnityCoder.ActiveVerification", "")
-            }.ToString(Newtonsoft.Json.Formatting.None)).ToJson();
+            };
         }
-    }
 
-    public sealed class FrameworkVerifyCommand : IUnityOpCommand
-    {
-        public string CommandName => "FrameworkVerify";
-        public bool IsLongRunning => true;
-        public string Execute(string json)
-        {
-            try
-            {
-                UnityCoderVerifier.Begin((string)JObject.Parse(json)["ticket"]);
-                return CommandResult.Success().ToJson();
-            }
-            catch (Exception error) { return CommandResult.Error(error.Message).ToJson(); }
-        }
-    }
-
-    [InitializeOnLoad]
-    public static class UnityCoderVerifier
-    {
         private const string ActiveKey = "UnityCoder.ActiveVerification";
         private static TestRunnerApi api;
         private static readonly Callbacks callbacks = new Callbacks();

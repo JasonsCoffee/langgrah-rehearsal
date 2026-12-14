@@ -7,6 +7,13 @@ Repo root: this directory. The repository is **relocatable** — no absolute pat
 appear in code, docs, or config. After copying it to another machine, run  
 `uv sync --frozen` (the virtualenv is machine-specific and is not committed).
 
+## Current backend integration
+
+Read [backend consolidation](docs/backend-consolidation.md) before using the historical deployment notes below.
+The default model loader still uses OpenRouter. Optional Codex and direct clients
+require explicit host composition. Target scripts and command registrations
+live in the separate Harness. Historical fixture paths describe past runs.
+
 ## What this is
 
 A **general frame for AI coding**. An Architect agent (Codex + OpenSpec) emits a

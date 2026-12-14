@@ -5,8 +5,8 @@ context: |
   Read AGENTS.md, HANDOFF.md, docs/README.md, and the relevant phase spec first.
   The frozen docs/ design is authoritative. OpenSpec artifacts are planning
   records, not replacements for docs/ or permission to redesign settled rules.
-  src/unity_coder/ and tests/test_core.py are superseded wireframes, not a spec.
-  Follow the handoff build order; do not extend the superseded implementation.
+  src/unity_coder/ contains the active implementation. The wireframe was retired.
+  Keep target deployments and game-specific scripts in their own repositories.
   Keep core free of Unity, C#, and dotnet; use StackAdapter for stack behavior.
   Adapter rules determine path case. Use only portable, relative repository paths.
   Tests are authored and frozen before implementation; impl units cannot edit them.

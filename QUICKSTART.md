@@ -31,9 +31,9 @@ $env:PYTHONUTF8 = '1'
 uv run pytest -q
 ```
 
-The 2026-11-18 full suite passed 478 tests with one collection warning.
-Focused follow-up covered an additional regression (479 distinct tests across
-those checks).
+The 2026-12-14 backend consolidation passed 633 offline tests with the existing
+TestResult collection warning. The local server listed unity_coder with 13 nodes.
+No live model or Unity session was used for these checks.
 
 To inspect the graph locally:
 
@@ -62,10 +62,14 @@ Fill in both `[coder]` and `[judge]` sections:
 
 | Field | Value |
 |---|---|
-| `provider` | `openrouter` — the currently implemented provider |
+| `provider` | `openrouter` — the default configuration loader |
 | `model` | Exact model ID; coder and judge must differ |
 | `api_key` | Your local API key |
 | `base_url` | Leave empty for the default OpenRouter endpoint |
+
+Use an optional positive integer `max_output_tokens` for the role's capability
+limit. See [backend consolidation](docs/backend-consolidation.md) for explicit worker injection and per-stage
+allowances. The connection check below uses the default loader.
 
 Temperature defaults to zero. Use optional `temperature_mode = "provider"` only
 under an explicitly approved policy. Optional `effort` and `upstream_provider`
@@ -83,13 +87,14 @@ Keep credentials in `ai.local.toml`; do not put them in contracts or evidence.
 
 Use an already-open, dedicated verification host with resolved packages and the
 game-local verifier installed. Coding worktrees belong outside its imported
-directories. This example specifically expects `Assets/JJGame/monopoly` and the
-existing Unity Operator HTTP Bridge; it is not a generic project installer.
+directories. The host must register both verification commands on a compatible
+HTTP bridge. Select an existing game directory beneath the host's Assets folder.
 
 Set local selectors, replacing the placeholder strings:
 
 ```powershell
 $env:UNITY_HOST = '<dedicated-unity-project>'
+$env:DEMO_GAME_MOUNT = 'Assets/<game-directory>'
 $env:DEMO_ROOT = '<new-empty-external-demo-directory>'
 $env:UNITY_BRIDGE_PORT = '<bridge-port>'
 $env:DEMO_ATTEMPT = '<unique-attempt-id>'
@@ -119,8 +124,7 @@ uv run python examples/isolated_demo/production_graph.py
 A successful automated run stops at `awaiting_human_review`. This diagnostic harness
 deliberately cannot authenticate approval. Do not use its `DEMO_RESUME` switch
 as automatic recovery: reconcile prior effects and uncertain usage first.
-For presentation preparation and review, see the separate
-[visual baseline guide](examples/visual_baseline/README.md).
+The historical presentation rehearsal is archived in the separate Harness.
 
 ## 4. Feature workflow
 

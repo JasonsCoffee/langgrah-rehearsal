@@ -8,8 +8,10 @@ exercise model generation, the independent judge, the exported LangGraph, or
 human acceptance. Existing game tests are outside this diagnostic's selection.
 
 Set machine-local `UNITY_HOST`, `DEMO_ROOT` and `UNITY_BRIDGE_PORT` selectors.
-The host must have the game mount at `Assets/JJGame/monopoly`, the packaged
-verifier installed, and resolved packages. `DEMO_ROOT` must be external to the
+Set `DEMO_GAME_MOUNT` to an existing host-relative directory such as
+`Assets/SampleGame`. Install the verifier, register the [host commands](../../docs/backend-consolidation.md#unity-host-migration)
+and resolve packages. The production graph demo uses a uniform 4,096-token
+output allocation per call within its existing run budget. `DEMO_ROOT` must be external to the
 host and start empty. The only game overlay is
 `Editor/Script/FrameworkDemo`. Never select an interactive development project.
 
