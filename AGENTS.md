@@ -14,17 +14,19 @@ and a verification ladder. Unity/C# is the first adapter, not the subject.
 
 ## Status
 
-Design is frozen. Implementation has begun only where the handoff says so.
+The design is frozen. The original wireframe and its tests were retired.
+`src/unity_coder/` contains the active implementation and `tests/` the offline
+regression suite. The initial OpenSpec change was archived with 61/61 tasks
+complete. Check `pnpm exec openspec list` for subsequent work.
 
-`src/unity_coder/` is a **superseded wireframe** written before the design was
-settled. Do not extend it, do not treat it as a reference implementation, and do
-not assume its patterns are correct. It will be rebuilt.
-
-`tests/test_core.py` passes but tests the superseded design. It is not a spec.
+On 2026-11-18 the isolated, model-driven code demo passed after human review.
+Visual and art revisions were accepted separately. A combined model-driven
+visual feature and delivery to the actual game remain unverified. See
+[handoff status](HANDOFF.md#status) for evidence and remaining limits.
 
 ## Read before writing code
 
-1. `HANDOFF.md` — status, build order, traps
+1. `HANDOFF.md` — current status, acceptance limits and traps
 2. `docs/README.md` — scope and document index
 3. The specific spec document for the phase you are working on
 
@@ -57,7 +59,8 @@ Full list with rationale: `HANDOFF.md` § Non-negotiables, and `docs/decisions.m
   frozen design or change the framework's runtime contract layout.
 - Run the pinned CLI with `pnpm exec openspec` (or `npm exec -- openspec`).
 
-- Python 3.12, managed by `uv`. `uv sync`, `uv run pytest`.
+- Python 3.12, managed by `uv`. Follow [offline setup](QUICKSTART.md#1-offline-setup)
+  for `uv sync --frozen`, tests and graph discovery.
 - `pyproject.toml`, not `requirements.txt`.
 - Type hints on public functions. No `Any` where a real type fits.
 - Tests must run with no network access and no Unity installed. If a test needs

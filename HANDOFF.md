@@ -5,7 +5,7 @@ conversation is required.
 
 Repo root: this directory. The repository is **relocatable** — no absolute paths  
 appear in code, docs, or config. After copying it to another machine, run  
-`uv sync` (the virtualenv is machine-specific and is not committed).
+`uv sync --frozen` (the virtualenv is machine-specific and is not committed).
 
 ## What this is
 
@@ -19,23 +19,159 @@ Not a pipeline for one game. Unity/C# is the first verification adapter.
 
 ## Status
 
-**Model-driven demo accepted — 2026-11-18.** Explicit human approval of
-`fb0ae7307066d1bec4152c45e0b13b3153aca8ab` was recorded for production-graph-live1.
-The exported graph finalized with pass at completion commit
-`225c2751539bd1d5c8ef264108d6d93fbad68735` on its managed cycle branch. Reviewed
-files are unchanged, the isolated worktree is clean, and the budget is preserved.
-No model calls, Unity tests, host edits or Monopoly changes occurred. No learned
-statements were supplied: nonempty constraint flush is still only verified offline.
-This supersedes all older pending-review statements below.
+**Initial implementation archived. Model-driven code demo accepted on 2026-11-18.**
+The [implementation checklist](openspec/changes/archive/2026-11-18-formalize-unity-feature-delivery/tasks.md)
+closed with 61/61 tasks. Four capability specs were synchronized under
+`openspec/specs/`. Run `pnpm exec openspec list` for current changes.
 
-Durable evidence and acceptance audit:
-openspec/changes/archive/2026-11-18-formalize-unity-feature-delivery/live-evidence/production-graph-accepted/.
-Current acceptance scope and remaining live-validation limits are at the top of
-that change's verification.md. All 61 archived tasks remain complete. Next work is
-a separately scoped real feature/Architect delivery workflow or broader live
-rehearsals. Demo acceptance is not Monopoly delivery or approval of a combined
-model-driven visual feature. No automatic mainline merge or push.
+The [acceptance audit](openspec/changes/archive/2026-11-18-formalize-unity-feature-delivery/live-evidence/production-graph-accepted/acceptance-audit.json)
+records explicit approval of `fb0ae7307066d1bec4152c45e0b13b3153aca8ab` for
+`production-graph-live1`. The exported graph finalized with **pass** at
+`225c2751539bd1d5c8ef264108d6d93fbad68735` on its managed cycle branch.
+Finalization preserved the reviewed tree and budget, reused the five passing
+EditMode checks and made no new Unity or model calls.
 
+| Scope | Evidence and limits |
+|---|---|
+| Phases 0–5 | Offline checks covered the graph foundation, contracts, adapters, test freeze, verification and failure routing. The last full suite passed 478 tests. Focused follow-up brought coverage to 479 distinct tests. The dev server listed the production graph. |
+| Phase 6 | Two implementation units passed the isolated code-only run with real models and Unity. Human approval of the visual baseline, coral revision and lake artwork came from separate rehearsals. Combined model-driven visual delivery remains unverified. |
+| Phase 7 | Accepted completion ran live with zero learned constraints. Nonempty constraint writes, recovery, cancellation and ownership migration have offline coverage only at the production workflow level. |
+| Existing game | No Monopoly feature was delivered. The separate [game suite](openspec/changes/archive/2026-11-18-formalize-unity-feature-delivery/live-evidence/full-game-suite.json) had 570 passes and 26 deferred failures (5 LocalRescue, 18 MonoLobby, 3 PawnMotion). Keep those failures separate from demo results. |
+
+The [verification report](openspec/changes/archive/2026-11-18-formalize-unity-feature-delivery/verification.md)
+records the acceptance scope first, followed by earlier evidence. These are
+historical results. Recheck the local environment before relying on it.
+
+### Picking up work
+
+1. Follow [offline setup](QUICKSTART.md#1-offline-setup) to restore the pinned
+   environment and check the graph. Host availability and credentials are local.
+2. For a real feature, use the [Architect workflow](QUICKSTART.md#4-feature-workflow)
+   to scope a new change in the target project. The trusted host supplies
+   preflight, candidate materialization and authenticated review to
+   `unity_coder.cli.invoke_local`. The shell CLI exposes export and status only.
+3. For further rehearsals, choose an outstanding live check above and isolate
+   it from accepted fixtures. For interrupted work, inspect [run status](QUICKSTART.md#5-progress-and-review)
+   and reconcile effects and usage before resuming. The accepted demo is closed.
+
+## Read in this order
+
+| # | File                        | Why                                                            |
+| - | --------------------------- | -------------------------------------------------------------- |
+| 1 | `docs/README.md`            | Scope: general frame, Unity adapter, examples are illustration |
+| 2 | `docs/boundary-contract.md` | The two artifacts, ownership rules, defect classification      |
+| 3 | `docs/verification.md`      | The gate ladder and how blame is attributed                    |
+| 4 | `docs/loop-control.md`      | Trend predicates, escalation, budget, termination              |
+| 5 | `docs/adapters.md`          | Core versus adapter; what varies per stack                     |
+| 6 | `docs/decisions.md`         | D-01…D-28 with rationale and rejected alternatives             |
+| 7 | `docs/dev-environment.md`   | Toolchain setup and prior workstation checks                      |
+
+## Non-negotiables
+
+Violating any of these is a redesign, not a bug fix.
+
+| #  | Rule                                                                                                                                   | Doc               |
+| -- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| 1  | Two loops. `defect_class: implementation` never crosses the Architect boundary; only `contract` does                                   | boundary          |
+| 2  | Tests are authored by `role: "test"` units and **frozen** before `role: "impl"` units run. A coder never writes the tests it must pass | boundary D-06     |
+| 3  | Units and owns are frozen within a cycle. Across versions, explicit migrations can transfer current ownership; preserve history and scope | boundary D-20 |
+| 4  | `contract_version` **is** the cycle. Do not add a cycle counter to state                                                               | decisions D-15    |
+| 5  | No Unity, no C#, no `dotnet` inside core. Everything per-stack lives behind `StackAdapter`                                             | adapters D-18     |
+| 6  | Path normalisation is supplied by the adapter. Never hardcode lowercase                                                                | adapters          |
+| 7  | Generated files (`.meta`, `obj/`, `*.g.cs`) are exempt from ownership enforcement                                                      | adapters          |
+| 8  | The ladder runs cheap → expensive and stops at the first failure. No bisection, no blame-by-file-path                                  | verification      |
+| 9  | Judge uses a different model, temperature 0 by default or explicit D-28 provider control, reads patched files, and never sees coder notes/authorship | boundary D-12/D-28 |
+| 10 | Verification is a **blocking** call. Do not convert it to events, queues, or webhooks                                                  | verification      |
+| 11 | Owned code/tests and run artifacts are permitted; only accepted pass flushes the managed convention block in AGENTS.md | loop-control D-26 |
+| 12 | Nothing is committed to a mainline branch and nothing is pushed. Cycles land on `agent/<run_id>/cycle-<v>`                             | loop-control D-14 |
+| 13 | Raw Unity logs never enter a prompt. Distilled, normalised errors only                                                                 | verification      |
+| 14 | `defect_class` is per unit, never per dossier                                                                                          | boundary D-10     |
+
+## What exists
+
+| Path | Role |
+|---|---|
+| `docs/` | Authoritative design and decisions, including D-28 for judge temperature |
+| `contracts/queue-reorder.example.json` | Illustrative contract with a test unit |
+| `src/unity_coder/` | Active graph, executor, stack-independent core, adapters and CLI |
+| `tests/` | Offline regression suite with fake service boundaries |
+| `unity/Editor/` | Unity verification and presentation helpers used in dedicated-host rehearsals |
+| `examples/` | Isolated coding demo and visual baseline procedures |
+| `pyproject.toml`, `uv.lock` | Python 3.12 package and locked dependencies |
+
+## Build order
+
+The table preserves the original phase acceptance criteria. Use the status
+above for results. The empty test suite and stub graph describe Phase 0 only.
+
+| Phase | Deliverable                                                                                            | Done when                                                                                                                                   |
+| ----- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | `pyproject.toml`, Python 3.12 pin, `.env.example`, rebuilt package skeleton | uv sync succeeds; pytest collects 0 tests (native exit 5 is expected); dev server starts and lists stub graph without provider keys |
+| 1     | Contract loading, ownership validation, supersede semantics                                            | Collision rejected; empty `owns` rejected; `specs/` rejected as an owned path; case rule comes from a fake adapter, not a hardcoded lower() |
+| 2     | `StackAdapter` protocol + Unity parse/conformance via tree-sitter                                      | Signature mismatch reported with file/symbol; generated files exempt; runs with no Unity installed                                          |
+| 3     | Two-phase dispatch with the freeze gate                                                                | An impl patch touching a frozen test file is rejected by integrate; test units dispatch before impl units                                   |
+| 4     | Ladder integration with a `FakeTransport`                                                              | A failure at each rung attributes to the expected unit; ladder stops at the first red rung                                                  |
+| 5     | Trend classification, escalation, dossier emission                                                     | `STALLED` → `contract`; `REGRESSED` → revert unit files + escalate on second occurrence; attempt exhaustion → `contract` unconditionally    |
+| 6     | Real Unity adapter: `dotnet build` + Test Runner; real model; judge                                    | One real unit completes end to end on a scratch project                                                                                     |
+| 7     | `AGENTS.md` managed block, branch model, cost governor                                                 | A passing run writes constraints with provenance; a tripped ceiling produces `abandon` + dossier                                            |
+
+Extensions are tracked in openspec/changes/archive/2026-11-18-formalize-unity-feature-delivery/tasks.md:
+offline target policy, external worktree isolation, journal/status recovery,
+presentation protection, and revision-specific review precede real target
+integration. Phase 6 requires a dedicated complete host with one game candidate,
+existing HTTP Bridge plus a game-local test command, Red/Green/Refactor, full
+EditMode evidence, and human review. Phase 7 pass means human-accepted. Never
+claim a phase complete while any required check is missing.
+
+The first target's game repository mounts at Assets/JJGame/monopoly/. Everything
+else in its Unity host is read-only source/configuration. Coding/integration
+worktrees live outside Unity import; the verification worker alone controls the
+dedicated complete host. Docs~/ original designs/wiki and .codex/reference/ are
+Architect inputs; existing game OpenSpec is reused. The dedicated
+host passed Bridge discovery, compilation and EditMode checks during the
+rehearsal. Verify the selected host again before a new run.
+
+## Traps
+
+1. **`langgraph dev` refuses blocking I/O by default.** The verify node blocks for
+   90 s or more. Use `uv run langgraph dev --allow-blocking`. The blocking call is
+   correct in production — this is a dev-mode concession only.
+2. **`langgraph dev` watches the project tree.** If this repo were nested inside a
+   Unity project, the watcher would see `Library/` and reload continuously. Keep it
+   separate.
+3. **Unity writes explicit `<Compile Include>` entries.** A newly created `.cs` file
+   is not in the csproj, so `dotnet build` can pass without compiling it — a false
+   green at rung 3. The dedicated host passed a new-file negative compile
+   probe. Repeat it on a new host before trusting this gate.
+4. **`Library/` is single-writer.** Batchmode cannot run while the editor holds the
+   project. Plan for a `git worktree` copy.
+5. **Keep the run lease for the full run.** Verification is only one stage.
+   Use the selected adapter's path comparison rules throughout.
+6. **Tests must not need the network or Unity.** If a test requires either, the
+   boundary has leaked into the code.
+7. **Do not reintroduce a dossier-level `defect_class`.** It was a bug.
+
+## Open items for the human
+
+- Decide how to select an adapter before adding a second stack.
+- Measure convergence and EditMode duration on representative features before
+  tuning `k = 3` or the 500k input / 150k output token ceilings.
+- Decide whether a headless Architect subprocess is needed.
+
+## How to know you are on track
+
+Follow the [offline checks](QUICKSTART.md#1-offline-setup) before claiming
+phase completion. Neither pytest nor graph discovery needs a provider key or
+editor. Report outstanding phase criteria alongside passing checks.
+
+## Historical checkpoints
+
+These notes preserve prior measurements and recovery decisions. Their task
+counts, next steps, review states, tool versions and host readiness describe
+earlier sessions. Use [Status](#status) for the accepted baseline.
+
+<details>
+<summary>Implementation and verification history through 2026-11-18</summary>
 
 **Archived — 2026-11-18.** Implementation, follow-up fixes and quick-start guide
 were committed and pushed on codex/framework-implementation (61d357a). All four
@@ -376,82 +512,7 @@ local `POST /assistants/search` returned graph_id `unity_coder`. The owned serve
 was stopped with Ctrl-C. No provider keys or Unity were needed. Windows commands
 used `PYTHONUTF8=1` and workspace-local `UV_CACHE_DIR=.uv-cache`.
 
-## Read in this order
-
-| # | File                        | Why                                                            |
-| - | --------------------------- | -------------------------------------------------------------- |
-| 1 | `docs/README.md`            | Scope: general frame, Unity adapter, examples are illustration |
-| 2 | `docs/boundary-contract.md` | The two artifacts, ownership rules, defect classification      |
-| 3 | `docs/verification.md`      | The gate ladder and how blame is attributed                    |
-| 4 | `docs/loop-control.md`      | Trend predicates, escalation, budget, termination              |
-| 5 | `docs/adapters.md`          | Core versus adapter; what varies per stack                     |
-| 6 | `docs/decisions.md`         | D-01…D-18 with rationale and rejected alternatives             |
-| 7 | `docs/dev-environment.md`   | Verified toolchain facts for this machine                      |
-
-## Non-negotiables
-
-Violating any of these is a redesign, not a bug fix.
-
-| #  | Rule                                                                                                                                   | Doc               |
-| -- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| 1  | Two loops. `defect_class: implementation` never crosses the Architect boundary; only `contract` does                                   | boundary          |
-| 2  | Tests are authored by `role: "test"` units and **frozen** before `role: "impl"` units run. A coder never writes the tests it must pass | boundary D-06     |
-| 3  | Units and owns are frozen within a cycle. Across versions, explicit migrations can transfer current ownership; preserve history and scope | boundary D-20 |
-| 4  | `contract_version` **is** the cycle. Do not add a cycle counter to state                                                               | decisions D-15    |
-| 5  | No Unity, no C#, no `dotnet` inside core. Everything per-stack lives behind `StackAdapter`                                             | adapters D-18     |
-| 6  | Path normalisation is supplied by the adapter. Never hardcode lowercase                                                                | adapters          |
-| 7  | Generated files (`.meta`, `obj/`, `*.g.cs`) are exempt from ownership enforcement                                                      | adapters          |
-| 8  | The ladder runs cheap → expensive and stops at the first failure. No bisection, no blame-by-file-path                                  | verification      |
-| 9  | Judge uses a different model, temperature 0 by default or explicit D-28 provider control, reads patched files, and never sees coder notes/authorship | boundary D-12/D-28 |
-| 10 | Verification is a **blocking** call. Do not convert it to events, queues, or webhooks                                                  | verification      |
-| 11 | Owned code/tests and run artifacts are permitted; only accepted pass flushes the managed convention block in AGENTS.md | loop-control D-26 |
-| 12 | Nothing is committed to a mainline branch and nothing is pushed. Cycles land on `agent/<run_id>/cycle-<v>`                             | loop-control D-14 |
-| 13 | Raw Unity logs never enter a prompt. Distilled, normalised errors only                                                                 | verification      |
-| 14 | `defect_class` is per unit, never per dossier                                                                                          | boundary D-10     |
-
-## What exists
-
-| Path                                   | State                                                                                      |
-| -------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `docs/*.md`                            | Complete, frozen, authoritative. Six documents                                             |
-| `contracts/queue-reorder.example.json` | Illustrative contract matching the schema, including a `role: test` unit                   |
-| `unity/Editor/UnityCoderVerifier.cs`   | Unity-side test runner entry point. Plausible but unverified — no Unity project has run it |
-| `src/unity_coder/`                     | Rebuilt Phase 0 skeleton; no execution implementation yet |
-| `tests/`                              | Superseded suite retired; Phase 1 tests are next |
-| `pyproject.toml`, `uv.lock`            | Python 3.12 package and resolved dependencies |
-
-## Build order
-
-Each phase ends at a state you can demonstrate. Phases 0–5 need **no Unity and no  
-API key** — everything is driven by fakes. Do not skip ahead to phase 6.
-
-| Phase | Deliverable                                                                                            | Done when                                                                                                                                   |
-| ----- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0     | `pyproject.toml`, Python 3.12 pin, `.env.example`, rebuilt package skeleton | uv sync succeeds; pytest collects 0 tests (native exit 5 is expected); dev server starts and lists stub graph without provider keys |
-| 1     | Contract loading, ownership validation, supersede semantics                                            | Collision rejected; empty `owns` rejected; `specs/` rejected as an owned path; case rule comes from a fake adapter, not a hardcoded lower() |
-| 2     | `StackAdapter` protocol + Unity parse/conformance via tree-sitter                                      | Signature mismatch reported with file/symbol; generated files exempt; runs with no Unity installed                                          |
-| 3     | Two-phase dispatch with the freeze gate                                                                | An impl patch touching a frozen test file is rejected by integrate; test units dispatch before impl units                                   |
-| 4     | Ladder integration with a `FakeTransport`                                                              | A failure at each rung attributes to the expected unit; ladder stops at the first red rung                                                  |
-| 5     | Trend classification, escalation, dossier emission                                                     | `STALLED` → `contract`; `REGRESSED` → revert unit files + escalate on second occurrence; attempt exhaustion → `contract` unconditionally    |
-| 6     | Real Unity adapter: `dotnet build` + Test Runner; real model; judge                                    | One real unit completes end to end on a scratch project                                                                                     |
-| 7     | `AGENTS.md` managed block, branch model, cost governor                                                 | A passing run writes constraints with provenance; a tripped ceiling produces `abandon` + dossier                                            |
-
-Extensions are tracked in openspec/changes/archive/2026-11-18-formalize-unity-feature-delivery/tasks.md:
-offline target policy, external worktree isolation, journal/status recovery,
-presentation protection, and revision-specific review precede real target
-integration. Phase 6 requires a dedicated complete host with one game candidate,
-existing HTTP Bridge plus a game-local test command, Red/Green/Refactor, full
-EditMode evidence, and human review. Phase 7 pass means human-accepted. Never
-claim a phase complete while any required check is missing.
-
-The first target's game repository mounts at Assets/JJGame/monopoly/. Everything
-else in its Unity host is read-only source/configuration. Coding/integration
-worktrees live outside Unity import; the verification worker alone controls the
-dedicated complete host. Docs~/ original designs/wiki and .codex/reference/ are
-Architect inputs; existing game OpenSpec is reused. Bridge installation is known,
-but actual connectivity, compile inclusion, and tests remain unverified.
-
-## Historical environment facts (2026-11-12)
+### Historical environment facts (2026-11-12)
 
 These values belong to the earlier workstation inspection. On 2026-11-16 the
 current workstation reports uv 0.5.27 and managed CPython 3.12.11. Revalidate
@@ -469,48 +530,6 @@ dependency resolution and graph startup rather than assuming this table applies.
 Resolved and compatible: `langgraph 1.2.20`, `langgraph-cli 0.4.42`,  
 `langchain-core 1.8.0`, `pydantic 2.14.3`, `tree-sitter 0.26.1`,  
 `tree-sitter-c-sharp 0.23.5`.
-
-## Traps
-
-1. **`langgraph dev` refuses blocking I/O by default.** The verify node blocks for  
-   90 s or more. Use `uv run langgraph dev --allow-blocking`. The blocking call is  
-   correct in production — this is a dev-mode concession only.
-2. **`langgraph dev` watches the project tree.** If this repo were nested inside a  
-   Unity project, the watcher would see `Library/` and reload continuously. Keep it  
-   separate.
-3. **Unity writes explicit `<Compile Include>` entries.** A newly created `.cs` file  
-   is not in the csproj, so `dotnet build` can pass without compiling it — a false  
-   green at rung 3. Validate this on day one; if it is unreliable, demote rung 3.
-4. **`Library/` is single-writer.** Batchmode cannot run while the editor holds the  
-   project. Plan for a `git worktree` copy.
-5. **Do not reuse wireframe patterns.** Specifically: `_normalise()` in  
-   `src/unity_coder/contract.py` lowercases paths (wrong for case-sensitive  
-   adapters), and `ProjectLock` is scoped to verification only (should be  
-   run-scoped).
-6. **Tests must not need the network or Unity.** If a test requires either, the  
-   boundary has leaked into the code.
-7. **Do not reintroduce a dossier-level `defect_class`.** It was a bug.
-
-## Open items for the human
-
-| Item                                                                            | Blocking                           | Owner                                    |
-| ------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------- |
-| Adapter selection mechanism (`--adapter` flag? contract field? project config?) | no                                 | needs a decision before a second adapter |
-| `k = 3` and token ceilings (500k in / 150k out)                                 | no                                 | need one measurement of real convergence |
-| csproj inclusion behaviour at rung 3                                            | yes, for trusting the compile gate | validate on a real Unity project         |
-| One EditMode run duration on the target project                                 | no                                 | sets the cycle budget                    |
-| Whether the Architect can ever run headless as a subprocess                     | no                                 | decides `SubprocessArchitect`            |
-
-## How to know you are on track
-
-After phase 1 and again after phase 4:
-
-```bash
-uv run pytest -q                      # no network, no Unity
-uv run langgraph dev --allow-blocking  # graph compiles and is listed
-```
-
-If either needs a provider key or an editor, something is in the wrong layer.
 
 Latest provisioning update: the selected external host now contains uengine and
 all 13 required nested repositories on dfw-hecan-20261026, with clean tracked
@@ -540,3 +559,7 @@ or inconclusive; see live-evidence/full-game-suite.json. Failure groups: LocalRe
 Multi-unit live acceptance is not run/completed: baseline failures require triage
 or explicit separate diagnostic scope. Do not alter game logic or frozen tests
 silently to obtain a green framework acceptance. Task count remains 43/61.
+
+</details>
+
+End of historical notes. Return to [Status](#status) for the current baseline.

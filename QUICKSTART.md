@@ -4,6 +4,11 @@ Codex + OpenSpec plans the work. LangGraph runs isolated coding units through
 Red–Green–Refactor, with sequential verification and human review. Unity/C# is
 the first adapter. Run commands below from the framework repository root.
 
+**Accepted baseline (2026-11-18).** All 61 initial tasks were archived. The
+isolated model-driven run `production-graph-live1` received explicit human
+approval and finalized with `pass`. See [handoff status](HANDOFF.md#status)
+for the scope of that acceptance and the remaining live checks.
+
 | I want to… | Start here |
 |---|---|
 | Install and check the framework | [1. Offline setup](#1-offline-setup) |
@@ -26,8 +31,10 @@ $env:PYTHONUTF8 = '1'
 uv run pytest -q
 ```
 
-The last full suite passed 478 tests, with one existing collection warning;
-subsequent focused checks covered the added Architect-observation regression.
+The 2026-11-18 full suite passed 478 tests with one collection warning.
+Focused follow-up covered an additional regression (479 distinct tests across
+those checks).
+
 To inspect the graph locally:
 
 ```powershell
@@ -109,7 +116,7 @@ prepared fresh fixture and configured models:
 uv run python examples/isolated_demo/production_graph.py
 ```
 
-Expected automated success is `awaiting_human_review`. This diagnostic harness
+A successful automated run stops at `awaiting_human_review`. This diagnostic harness
 deliberately cannot authenticate approval. Do not use its `DEMO_RESUME` switch
 as automatic recovery: reconcile prior effects and uncertain usage first.
 For presentation preparation and review, see the separate
@@ -199,7 +206,8 @@ and interaction guidance. Progress alone is never acceptance.
 Use `ProductionExecutor.request_cancel()` from the trusted host to request
 cancellation. Already-active operations must settle before the cancelled result.
 
-The implementation checklist is complete. Combined live production acceptance
-still has the limits recorded in [verification.md](openspec/changes/archive/2026-11-18-formalize-unity-feature-delivery/verification.md):
-the model-driven demo awaits human review, and its live accepted constraint flush
-has not been demonstrated. Separate visual-demo approval does not approve that run.
+The [accepted demo](openspec/changes/archive/2026-11-18-formalize-unity-feature-delivery/live-evidence/production-graph-accepted/acceptance-audit.json)
+completed through the trusted review gate with no learned constraints. Live
+verification of a nonempty constraint write remains open. The visual baseline
+and artwork were approved separately. A combined model-driven visual feature
+and actual game delivery remain outside this acceptance.
