@@ -318,6 +318,22 @@ class LocalExecutionServices:
                                  for p in self.tdd.units[u].owns} for u in group}}
             self.effects.write('code-'+operation,plan)
         if plan['group']!=list(group) or plan['stage']!=stage:raise ValueError('Coding plan changed')
+        # A reconciled parallel stop can leave a peer already admitted. Keep
+        # its patch for full verification without repeating the worker or TDD transition.
+        retained = {}
+        if stage == "refactor":
+            for uid in group:
+                status = self.tdd.state(uid).stage
+                if status == "green_verified":
+                    continue
+                patch = self.state["patches"].get(uid)
+                if (status not in ("complete", "refactor_coding") or patch is None
+                        or bool(patch) != (status == "refactor_coding")):
+                    raise ValueError("Inconsistent partial refactor checkpoint")
+                retained[uid] = patch
+            group = tuple(uid for uid in group if uid not in retained)
+            if not group:
+                return
         base = plan['base']
         frozen = tuple(self.tdd._frozen_hashes or {}) + self.manager.frozen_paths
         isolated = WorkspaceManager(self.manager.repository,self.manager.workspace_root,self.contract,self.manager.rules,
@@ -351,7 +367,7 @@ class LocalExecutionServices:
             result=isolated.capture(handles[unit_id]), patch.reason
             self.activity[unit_id]='awaiting_verification'
             return result
-        self.state["patches"] = {}
+        self.state["patches"] = retained
         admitted: set[str] = set()
         with ThreadPoolExecutor(max_workers=len(group),thread_name_prefix="coding-unit") as pool:
             futures = [pool.submit(generate,unit_id) for unit_id in group]

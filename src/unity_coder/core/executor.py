@@ -208,6 +208,13 @@ class ProductionExecutor:
             state.update(stage=next_stage,pending=None,retire_result=result)
             self._write(state)
 
+    def resuming_operational(self, result: object) -> bool:
+        """Only an explicitly reconciled executor may retire its operational result."""
+        self.lease.assert_held()
+        state = self._read()
+        return (isinstance(result, dict) and result.get("outcome") == "operational"
+                and state.get("retire_result") == result and state["stage"] != "ended")
+
     def resume_operational(self, *, reconcile: Callable[[], bool]) -> None:
         """Explicit host recovery, retaining paid usage and completed stage history."""
         self.lease.assert_held()

@@ -18,6 +18,8 @@ def invoke_local(boundary: ArchitectBoundary, executor: ProductionExecutor) -> d
         raise ValueError("Architect invocation differs from executor identity")
     report = boundary.observe()
     action = report["next_action"]
+    if action == "ended" and executor.resuming_operational(report["result"]):
+        action = "resume"
     if action in ("wait","ended"):
         return report
     if action in ("repair","finalize","rework") and executor.stage() == "ended":

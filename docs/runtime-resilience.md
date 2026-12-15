@@ -103,3 +103,35 @@ the operation ID as the filename stem. Claim identities and existing
 receipts remain unchanged. Historical receipts were keyed by operation alone.
 Check the embedded policy and prompt digests when auditing them. A previous
 collision cannot be reconstructed from the last native receipt alone.
+
+## Explicit coder-call amendment
+
+An exhausted Antigravity call count requires separate operator approval.
+The ordinary Apply path never raises limits. A trusted host can use
+`core.coder_extension.extend_coder` under the existing run lease for a
+first-cycle code or refactor stop where every worker in the stopped group
+was rejected before dispatch. Require settled model receipts, all original
+claims and usage reports, an unchanged candidate and frozen inputs, and a
+completed effect transaction. The helper rejects mixed or uncertain stops.
+
+1. Reopen the original host and check its binding, contract, candidate,
+   frozen inputs, planning context and remaining ledger. Inspect the
+   stopped operation and confirm it has no other outstanding effects.
+2. In the executor's explicit operational reconciliation callback, pass
+   the original client, durable result, new total and authorization
+   reference to `extend_coder`. Authenticate the grant against a trusted
+   decision covering the run, candidate, contract, operation, original
+   policy and both totals. Reject any mismatch. Never take approval from a
+   target artifact or worker.
+3. Install the returned client on the existing coder ModelCalls before
+   returning success. Keep the Judge and token ledger unchanged. The new
+   policy counts all prior claims in the same directory. The private
+   `antigravity/limit-extension.json` records one amendment. It conveys
+   no authority on its own.
+4. On reconnect use `reconnect_coder` with the original client and fresh
+   authentication of that grant. Resume through the delegated entry point.
+   Explicit resume retires the matching operational result on the next
+   advance. A later failure requires its own reconciliation. Never rerun
+   completed refactor peers or discard charges for unusable replies.
+
+An increase does not change the human acceptance gate or authorize delivery.

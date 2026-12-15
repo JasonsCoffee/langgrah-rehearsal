@@ -33,10 +33,15 @@ $env:PYTHONUTF8 = '1'
 uv run pytest -q
 ```
 
-On Windows, long temporary paths can cause `WinError 3` when writing
-hashed Codex receipts. If this happens, run the suite with a fresh short
-directory under a private scratch root. Pytest clears an existing base
-directory, so always choose a new one.
+On Windows, the repository's pytest hook gives each session a fresh
+`%USERPROFILE%\.uc\t-<random>\p` directory. This keeps two-digest receipt
+paths short across worktrees. Pytest cleans up the session on exit.
+No changes to Windows policy, `TEMP` or `TMP` are needed.
+
+An explicit `--basetemp` or `PYTEST_DEBUG_TEMPROOT` takes precedence.
+To inspect files after a test run or use a shorter writable location,
+set `$scratchRoot` to a private directory and choose a fresh child.
+Pytest clears an existing base directory, so never pass a shared folder.
 
 ```powershell
 $base = Join-Path $scratchRoot ([guid]::NewGuid().ToString('N').Substring(0, 8))
