@@ -22,6 +22,7 @@ that adapter, not assumptions in the design.
 | [boundary-contract.md](boundary-contract.md) | What crosses the Architect/graph line, and who decides what |
 | [verification.md](verification.md) | How truth is established, and how blame is attributed |
 | [loop-control.md](loop-control.md) | When to retry, escalate, or stop; what a run may cost |
+| [unity-cli.md](unity-cli.md) | Dedicated Unity 6 host, CLI commands and callback verification |
 | [adapters.md](adapters.md) | What varies per stack; core versus adapter |
 | [decisions.md](decisions.md) | Decision log with rationale and rejected alternatives |
 | [dev-environment.md](dev-environment.md) | Workstation setup: interpreter pinning, toolchain, dev server, Windows tuning |

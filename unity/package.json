@@ -1,0 +1,12 @@
+{
+  "name": "com.unitycoder.verification",
+  "version": "0.1.0",
+  "displayName": "Framework CLI Verification",
+  "description": "Editor-only Unity Pipeline commands for dedicated verification hosts.",
+  "unity": "6000.0",
+  "dependencies": {
+    "com.unity.pipeline": "1.1.0",
+    "com.unity.test-framework": "1.1.33",
+    "com.unity.nuget.newtonsoft-json": "3.0.2"
+  }
+}

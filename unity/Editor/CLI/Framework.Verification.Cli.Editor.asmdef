@@ -1,0 +1,17 @@
+{
+  "name": "Framework.Verification.Cli.Editor",
+  "includePlatforms": ["Editor"],
+  "references": [
+    "Framework.Verification.Editor",
+    "Unity.Pipeline",
+    "Unity.Pipeline.Attributes"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.unity.pipeline",
+      "expression": "1.1.0",
+      "define": "UNITY_CODER_PIPELINE"
+    }
+  ],
+  "defineConstraints": ["UNITY_CODER_PIPELINE"]
+}

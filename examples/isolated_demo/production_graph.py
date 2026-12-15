@@ -34,15 +34,13 @@ def main() -> None:
     workers = ModelCodingWorkers(contract,ModelCalls(ModelClient(settings.coder,timeout=120),budget,run_id),
                                   ModelCalls(ModelClient(settings.judge,timeout=120),budget,run_id),
                                   max_output_tokens=4096)
-    transport = demo.BridgeTransport(demo.HOST,ports=(demo.PORT,),timeout=180)
+    transport = demo.CLITransport(demo.HOST)
     ladder = VerificationLadder(rules,transport)
     def preflight():
         for path, expected in frozen.items():
             if demo.digest((integration.path / path).read_bytes()) != expected:
                 raise ValueError("Frozen fixture input changed")
-        health = demo.local_http(demo.PORT,"GET","/",None,5)
-        if Path(health["projectPath"]).resolve() != demo.HOST:
-            raise ValueError("Wrong dedicated host")
+        transport.preflight()
     def verify(request,source,patches):
         for path in (source / demo.PREFIX).rglob("*"):
             if path.is_file():

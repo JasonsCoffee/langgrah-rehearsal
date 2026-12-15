@@ -48,7 +48,50 @@ class _DiscoveryReload(ValueError):
     pass
 
 
-class BridgeTransport:
+class CallbackTransport:
+    """Shared verification evidence rules for project-local editor callbacks."""
+
+    def _execute(self, request: VerificationRequest, mode: Literal["compile", "tests"]) -> dict[str, object]:
+        raise NotImplementedError
+
+    def compile(self, request: VerificationRequest) -> WorkerEvidence:
+        try:
+            result = self._execute(request, "compile")
+            passed = result.get("passed")
+            if type(passed) is not bool:
+                raise ValueError("Missing compilation result")
+            violations = tuple(Violation(_text(v.get("code")), str(v.get("file", "")),
+                                         str(v.get("symbol", "")), _text(v.get("message")))
+                               for item in result.get("violations", []) for v in [_object(item)])
+            if passed and violations:
+                raise ValueError("Contradictory compilation result")
+            return WorkerEvidence(request, compilation=CompileResult(passed, violations))
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            return WorkerEvidence(request, compilation=CompileResult(False, operational_error=str(exc)))
+
+    def run_tests(self, request: VerificationRequest) -> WorkerEvidence:
+        try:
+            result = self._execute(request, "tests")
+            groups = tuple(_strings(result.get(key)) for key in
+                           ("discovered", "executed", "passed", "failed", "skipped", "inconclusive"))
+            details = tuple(_object(item) for item in _items(result.get("failure_details", [])))
+            names = tuple(_text(item.get("test")) for item in details)
+            if len(set(names)) != len(names) or set(names) != set(groups[3]):
+                raise ValueError("Failed tests require exact failure classification evidence")
+            suite_errors = tuple(_text(item) for item in _items(result.get("suite_errors", [])))
+            behavioral = not suite_errors
+            messages = list(suite_errors)
+            for item in details:
+                state, site = _text(item.get("state")), _text(item.get("site"))
+                behavioral = behavioral and state == "Failed" and site == "Test"
+                messages.append(_text(item.get("test")) + ": " + _text(item.get("message")))
+            return WorkerEvidence(request, tests=TestResult(*groups,
+                failure_kind="assertion" if behavioral else "setup", messages=tuple(messages)))
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            return WorkerEvidence(request, tests=TestResult((), (), (), (), operational_error=str(exc)))
+
+
+class BridgeTransport(CallbackTransport):
     def __init__(self, root: Path, *, ports: tuple[int, ...], http: HTTP = local_http,
                  clock: Callable[[], float] = time.monotonic, pause: Callable[[float], None] = time.sleep,
                  timeout: float = 180, poll_interval: float = .5) -> None:
@@ -167,39 +210,3 @@ class BridgeTransport:
                 if self.clock() >= deadline:
                     raise ValueError("Verification timed out; retain intent and reconcile before retry")
                 self.pause(min(self.interval, deadline - self.clock()))
-
-    def compile(self, request: VerificationRequest) -> WorkerEvidence:
-        try:
-            result = self._execute(request, "compile")
-            passed = result.get("passed")
-            if type(passed) is not bool:
-                raise ValueError("Missing compilation result")
-            violations = tuple(Violation(_text(v.get("code")), str(v.get("file", "")),
-                                         str(v.get("symbol", "")), _text(v.get("message")))
-                               for item in result.get("violations", []) for v in [_object(item)])
-            if passed and violations:
-                raise ValueError("Contradictory compilation result")
-            return WorkerEvidence(request, compilation=CompileResult(passed, violations))
-        except (OSError, ValueError, TypeError, KeyError) as exc:
-            return WorkerEvidence(request, compilation=CompileResult(False, operational_error=str(exc)))
-
-    def run_tests(self, request: VerificationRequest) -> WorkerEvidence:
-        try:
-            result = self._execute(request, "tests")
-            groups = tuple(_strings(result.get(key)) for key in
-                           ("discovered", "executed", "passed", "failed", "skipped", "inconclusive"))
-            details = tuple(_object(item) for item in _items(result.get("failure_details", [])))
-            names = tuple(_text(item.get("test")) for item in details)
-            if len(set(names)) != len(names) or set(names) != set(groups[3]):
-                raise ValueError("Failed tests require exact failure classification evidence")
-            suite_errors = tuple(_text(item) for item in _items(result.get("suite_errors", [])))
-            behavioral = not suite_errors
-            messages = list(suite_errors)
-            for item in details:
-                state, site = _text(item.get("state")), _text(item.get("site"))
-                behavioral = behavioral and state == "Failed" and site == "Test"
-                messages.append(_text(item.get("test")) + ": " + _text(item.get("message")))
-            return WorkerEvidence(request, tests=TestResult(*groups,
-                failure_kind="assertion" if behavioral else "setup", messages=tuple(messages)))
-        except (OSError, ValueError, TypeError, KeyError) as exc:
-            return WorkerEvidence(request, tests=TestResult((), (), (), (), operational_error=str(exc)))

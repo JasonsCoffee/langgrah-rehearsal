@@ -9,6 +9,9 @@ appear in code, docs, or config. After copying it to another machine, run
 
 ## Current backend integration
 
+Use the [Unity CLI transport](docs/unity-cli.md) for new Unity 6 hosts. Earlier
+HTTP bridge instructions describe historical target deployments.
+
 Read [backend consolidation](docs/backend-consolidation.md) before using the historical deployment notes below.
 The default model loader still uses OpenRouter. Optional [Antigravity](docs/antigravity-coder.md), Codex and direct clients
 require explicit host composition. Target scripts and command registrations

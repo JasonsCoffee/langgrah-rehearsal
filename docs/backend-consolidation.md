@@ -61,12 +61,9 @@ The default graph does not opt into this additional review path.
 
 ## Unity host migration
 
-The portable Editor assembly requires the Unity test runners and a compatible
-Newtonsoft.Json reference. The host registers `FrameworkVerifyCapabilities`
-to return `UnityCoderVerifier.Capabilities()` and `FrameworkVerify` to call
-`UnityCoderVerifier.Begin(ticket)` on the Editor thread. Preserve the bridge
-response envelope and ticket files described in [adapters.md](adapters.md).
-The runner alone does not register an HTTP command.
+New Unity 6 verification hosts use the [Unity CLI package](unity-cli.md).
+The Editor-only package registers Pipeline commands for readiness and ticket
+submission. Legacy hosts can still use the original HTTP command wrappers.
 
 The separate Monopoly-Harness repository at `03c53cc` preserves the original
 command wrappers and visual demo in `tools/legacy-unity/` and host policies

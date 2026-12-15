@@ -17,7 +17,8 @@ def main() -> None:
         return demo.VerificationRequest('new-file-'+demo.ATTEMPT+'-'+label,'compile-inclusion',1,contract.sha256,
             demo.snapshot(demo.GAME),contract.presentation_ref.sha256,contract.coding_profile_ref.sha256,
             contract.environment_ref.sha256,demo.TESTS,True)
-    worker=demo.BridgeTransport(demo.HOST,ports=(demo.PORT,),timeout=180)
+    worker=demo.CLITransport(demo.HOST)
+    worker.preflight()
     negative=None
     started=time.monotonic()
     try:

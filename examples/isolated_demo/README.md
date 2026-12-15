@@ -7,9 +7,9 @@ shared failure attribution and callback-based EditMode evidence. It does not
 exercise model generation, the independent judge, the exported LangGraph, or
 human acceptance. Existing game tests are outside this diagnostic's selection.
 
-Set machine-local `UNITY_HOST`, `DEMO_ROOT` and `UNITY_BRIDGE_PORT` selectors.
+Set machine-local `UNITY_HOST` and `DEMO_ROOT` selectors.
 Set `DEMO_GAME_MOUNT` to an existing host-relative directory such as
-`Assets/SampleGame`. Install the verifier, register the [host commands](../../docs/backend-consolidation.md#unity-host-migration)
+`Assets/SampleGame`. Install the [Unity CLI package](../../docs/unity-cli.md)
 and resolve packages. The production graph demo uses a uniform 4,096-token
 output allocation per call within its existing run budget. `DEMO_ROOT` must be external to the
 host and start empty. The only game overlay is
@@ -31,8 +31,7 @@ Refactor decision. All frozen inputs must retain identical bytes in both coding
 worktrees, integration and the verifier host.
 
 Evidence is written under `DEMO_ROOT`; `summary.json` is emitted only after every
-assertion succeeds. Read callback counts and provenance, not merely Bridge task
-completion. Failed attempts retain their worktrees. Use a fresh `DEMO_ATTEMPT`
+assertion succeeds. Check callback counts and candidate provenance after CLI submission. Failed attempts retain their worktrees. Use a fresh `DEMO_ATTEMPT`
 identifier to rerun after reconciling the editor; requests are never blindly
 resubmitted. No repository is pushed and no mainline is changed.
 

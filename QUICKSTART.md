@@ -94,8 +94,8 @@ Keep credentials in `ai.local.toml`; do not put them in contracts or evidence.
 
 Use an already-open, dedicated verification host with resolved packages and the
 game-local verifier installed. Coding worktrees belong outside its imported
-directories. The host must register both verification commands on a compatible
-HTTP bridge. Select an existing game directory beneath the host's Assets folder.
+directories. Follow the [Unity CLI host guide](docs/unity-cli.md) to install
+the Editor-only Pipeline commands. Select an existing game directory beneath Assets.
 
 Set local selectors, replacing the placeholder strings:
 
@@ -103,7 +103,8 @@ Set local selectors, replacing the placeholder strings:
 $env:UNITY_HOST = '<dedicated-unity-project>'
 $env:DEMO_GAME_MOUNT = 'Assets/<game-directory>'
 $env:DEMO_ROOT = '<new-empty-external-demo-directory>'
-$env:UNITY_BRIDGE_PORT = '<bridge-port>'
+unity status --json
+uv run --frozen python -m unity_coder.adapters.unity.cli $env:UNITY_HOST
 $env:DEMO_ATTEMPT = '<unique-attempt-id>'
 ```
 

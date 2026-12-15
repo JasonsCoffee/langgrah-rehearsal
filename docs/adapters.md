@@ -180,7 +180,8 @@ resource, and pool capabilities before introducing alternatives. Placeholder
 identities and _placeHolder naming are part of the asset contract.
 
 For current deployments see [Unity host migration](backend-consolidation.md#unity-host-migration).
-The host owns command registration. The original host used the following setup.
+The [Unity CLI adapter](unity-cli.md) registers Pipeline commands for new Unity 6 hosts.
+The original host used the following setup.
 
 The packaged FrameworkVerify helper must be installed only in the dedicated
 host's game-local Editor/test assembly with references to Unity Operator,

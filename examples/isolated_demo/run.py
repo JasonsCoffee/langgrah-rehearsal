@@ -13,7 +13,7 @@ import time
 from uuid import uuid5, NAMESPACE_URL
 from threading import Barrier
 
-from unity_coder.adapters.unity.transport import BridgeTransport, local_http
+from unity_coder.adapters.unity.cli import CLITransport
 from unity_coder.adapters.unity import UnityAdapter
 from unity_coder.core.contracts import load_contract
 from unity_coder.core.ownership import confined_path
@@ -35,7 +35,6 @@ if not mount.startswith('Assets/'):
 GAME = confined_path(HOST, mount)
 if GAME != HOST / mount or not GAME.is_dir():
     raise ValueError('Expected an existing game mount without redirects')
-PORT = int(os.environ.get('UNITY_BRIDGE_PORT', '49166'))
 ATTEMPT = os.environ.get('DEMO_ATTEMPT', '1')
 PREFIX = 'Editor/Script/FrameworkDemo'
 REPO = ROOT / 'module'
@@ -56,32 +55,7 @@ def emit(name: str, data: object) -> None:
     write(ROOT, name + '.json', json.dumps(data, indent=2).encode())
 
 def refresh() -> None:
-    health = local_http(PORT, 'GET', '/', None, 5)
-    if Path(health['projectPath']).resolve() != HOST:
-        raise ValueError('Wrong live host')
-    reply = local_http(PORT, 'POST', '/execute', {'command':'RefreshAssetDatabase'}, 10)
-    ticket = reply.get('taskId')
-    idle = 0
-    for _ in range(60):
-        time.sleep(1)
-        try:
-            if ticket:
-                result = local_http(PORT, 'GET', '/task/' + ticket, None, 3)
-                if result.get('status') == 'error' and 'not found' not in str(result):
-                    raise ValueError(str(result))
-            # Capabilities execute on the editor thread after reload.
-            result = local_http(PORT, 'POST', '/execute', {'command':'FrameworkVerifyCapabilities'}, 3)
-            data=json.loads(result.get('data','{}'))
-            if result.get('status') == 'success' and data.get('ready') is True and not data.get('active_ticket'):
-                idle += 1
-                if idle >= 3:
-                    return
-            else:
-                idle = 0
-        except (OSError, json.JSONDecodeError):
-            idle = 0
-            continue
-    raise TimeoutError('Editor refresh did not settle')
+    CLITransport(HOST).refresh()
 
 def snapshot(source: Path) -> str:
     files = {p.relative_to(source).as_posix(): digest(p.read_bytes())
@@ -90,6 +64,7 @@ def snapshot(source: Path) -> str:
 
 def verify(label: str, source: Path, selection: tuple[str, ...] = TESTS):
     contract = load_contract((REPO/'specs/demo/contract.v1.json').read_bytes(), REPO, UnityAdapter())
+    CLITransport(HOST).preflight()
     for path in (source/PREFIX).rglob('*'):
         if path.is_file():
             relative=path.relative_to(source).as_posix()
@@ -105,7 +80,7 @@ def verify(label: str, source: Path, selection: tuple[str, ...] = TESTS):
     request = VerificationRequest('isolated-' + ATTEMPT + '-' + label, os.environ.get('VERIFY_RUN_ID','isolated-demo'), 1, contract.sha256,
         identity, contract.presentation_ref.sha256, contract.coding_profile_ref.sha256,
         contract.environment_ref.sha256, selection, selection == TESTS)
-    worker = BridgeTransport(HOST, ports=(PORT,), timeout=180)
+    worker = CLITransport(HOST)
     compiled = worker.compile(request)
     emit(label + '-compile', asdict(compiled))
     if compiled.compilation.operational_error or not compiled.compilation.passed:
@@ -120,6 +95,7 @@ def verify(label: str, source: Path, selection: tuple[str, ...] = TESTS):
     return request, result.tests
 
 def prepare() -> None:
+    CLITransport(HOST).preflight()
     if REPO.exists() or (GAME/PREFIX).exists():
         raise ValueError('Demo destination already exists; no implicit overwrite')
     REPO.mkdir(parents=True)
