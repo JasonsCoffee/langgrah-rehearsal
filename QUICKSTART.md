@@ -13,9 +13,10 @@ See [handoff status](HANDOFF.md#status) for the exact verification limits.
 | I want to… | Start here |
 |---|---|
 | Install and check the framework | [1. Offline setup](#1-offline-setup) |
+| Set up a target before Apply | [Configure the target project](#configure-the-target-project) |
 | Configure the coder and judge | [2. Model configuration](#2-model-configuration) |
 | Try the isolated Unity demonstration | [3. Unity demonstration](#3-unity-demonstration) |
-| Execute a feature from OpenSpec | [4. Feature workflow](#4-feature-workflow) |
+| Execute a feature from OpenSpec | [Check target routing](#configure-the-target-project), then [4. Feature workflow](#4-feature-workflow) |
 | Check progress or handle a stopped run | [5. Progress and review](#5-progress-and-review) |
 | Review implementation status and limits | [Current evidence](HANDOFF.md#status) |
 
@@ -56,6 +57,39 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:2025/assistants/search -Con
 
 Expect `unity_coder`. Stop the server with Ctrl-C when finished. Starting this
 server checks graph availability; it does not provision a target or start coding.
+
+### Configure the target project
+
+**Required before target Apply.** The framework install, model credentials
+and Superpowers skills alone leave the generic implementation loop available.
+Skip this step for framework-only development and the isolated demo.
+
+1. In a trusted framework checkout, select the target's existing planning
+   worktree. This is usually its Harness, the directory **containing**
+   `openspec/changes`. Keep the framework and Unity verification host separate.
+2. Install the routing policy once per target. Replace the placeholder first.
+
+```powershell
+$target = (Resolve-Path -LiteralPath '<target-planning-worktree>' -ErrorAction Stop).Path
+uv run --frozen python -m unity_coder.delegated_apply configure --root $target
+if ($LASTEXITCODE -ne 0) { throw 'Target setup failed. Stop before Apply.' }
+git -C $target status --short -- AGENTS.md openspec/schemas
+```
+
+3. Review and version the target's `AGENTS.md` and both local schema directories
+   (`spec-driven` and `superpowers`). Make sure each feature worktree inherits
+   them. Configuration preserves the selected schema. Resolve conflicts before
+   continuing. Do not overwrite custom schemas or edit generated skills.
+4. [Bind the trusted host](docs/delegated-apply.md#bind-the-trusted-host) in
+   the framework environment. Set `FRAMEWORK_APPLY_HOST` in each execution
+   session to the installed provider name. Configuration alone installs no host.
+5. Once a change is ready, [check routing without dispatch](docs/delegated-apply.md#check-routing-without-dispatch)
+   in the actual planning worktree before Apply. Repeat after switching
+   worktrees, refreshing skills or upgrading OpenSpec.
+
+**If any check fails, stop.** Repair the target configuration or host binding.
+Never continue with the generic Apply loop, manual implementation or checkbox
+updates as a workaround.
 
 ## 2. Model configuration
 
@@ -155,10 +189,8 @@ The historical presentation rehearsal is archived in the separate Harness.
 
 ## 4. Feature workflow
 
-For configured targets, [delegated Apply](docs/delegated-apply.md) routes
-both spec-driven and superpowers changes through the trusted LangGraph
-host. Follow the target's routing policy before the generic task loop.
-If dispatch is blocked, stop without implementing tasks directly.
+Start with [target setup](#configure-the-target-project). Use delegated
+Apply for both schemas. A blocked handoff stops implementation.
 
 Start with paired external Git worktrees for the target project and its
 Harness. Pin both revisions. Keep design, OpenSpec, orchestration and review
@@ -201,7 +233,9 @@ installed copies in sync with the versioned skill when it changes.
    [framework-apply skill](.agents/skills/framework-apply/SKILL.md) to export
    planning provenance and map tasks/tests/units. Runtime contracts live beside
    `spec.md` at `specs/<feature>/contract.v<N>.json`.
-4. **Execute.** The trusted host composes the executor and calls
+4. **Execute.** [Check routing](docs/delegated-apply.md#check-routing-without-dispatch)
+   and use the [delegated command](docs/delegated-apply.md#apply-and-reconnect)
+   only when execution is authorized. The trusted host composes the executor and calls
    `unity_coder.cli.invoke_local(boundary, executor)`. It supplies the run lease,
    persistent budget, isolated workspaces, model workers, blocking verifier,
    preflight and authenticated review gate. Test preparation/review/Red precedes

@@ -33,6 +33,12 @@ Runtime code, assets and permanent gameplay tests belong in the target project.
 Use external Git worktrees for changes and testing. Keep private run state,
 receipts, captures and logs outside the source checkouts.
 
+For target features, follow [target setup](QUICKSTART.md#configure-the-target-project)
+before Apply. Verify the effective routing policy and registered host in the
+selected planning worktree. If either is missing, stop before coding. Never
+use the generic Apply loop as a fallback. Framework development retains its
+own OpenSpec workflow.
+
 ## Read before writing code
 
 1. `HANDOFF.md` — current status, acceptance limits and traps

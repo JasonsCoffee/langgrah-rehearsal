@@ -56,7 +56,8 @@ The target team handles publication separately from graph completion.
 
 1. Follow [offline setup](QUICKSTART.md#1-offline-setup) to restore the pinned
    environment and check the graph. Host availability and credentials are local.
-2. For a real feature, use the [Architect workflow](QUICKSTART.md#4-feature-workflow)
+2. For a real feature, [configure the target](QUICKSTART.md#configure-the-target-project)
+   before Apply. Stop if delegation cannot be verified. Use the [Architect workflow](QUICKSTART.md#4-feature-workflow)
    to scope a new change in the target Harness. The trusted host supplies
    preflight, candidate materialization and authenticated review to
    `unity_coder.cli.invoke_local`. The base CLI exposes export and status.

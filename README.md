@@ -1,7 +1,10 @@
 # langgraph-coding-framework
 
-Start with the [quick-start menu](QUICKSTART.md): install, configure models,
-run an isolated demonstration, or prepare a feature handoff.
+Start with [offline setup](QUICKSTART.md#1-offline-setup). **Before using
+Apply on a target, [configure its planning worktree](QUICKSTART.md#configure-the-target-project).**
+Installing the framework alone leaves ordinary OpenSpec Apply free to
+implement tasks directly. Skip target setup only for framework development
+or the isolated demo.
 
 See [backend consolidation](docs/backend-consolidation.md) for optional workers, stage budgets, recovery and Unity host setup.
 
@@ -41,7 +44,7 @@ unity/Editor/   Unity verification and presentation preparation helpers
 examples/       opt-in isolated coding and visual demonstrations
 ```
 
-## OpenSpec workflow
+## OpenSpec workflow for framework development
 
 The [official OpenSpec](https://github.com/Fission-AI/OpenSpec) 2.0.0 CLI is a
 development-only dependency. It requires Node.js 22.12 or newer. Install it with
@@ -73,7 +76,7 @@ from your global OpenSpec profile. Keep repository guidance in `AGENTS.md` and
 
 ## Run the framework
 
-Use the [quick-start menu](QUICKSTART.md) for setup and commands. Production
-invocation is a trusted host-composed Python API; shell commands provide planning
-export and status. The [framework-apply skill](.agents/skills/framework-apply/SKILL.md)
+Use [delegated Apply](docs/delegated-apply.md) for target execution with
+either `spec-driven` or `superpowers`. It invokes the registered trusted host.
+If routing or dispatch fails, stop before coding. The [framework-apply skill](.agents/skills/framework-apply/SKILL.md)
 describes the Architect handoff, execution and review responsibilities.

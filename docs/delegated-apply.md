@@ -11,9 +11,10 @@ Use the existing planning root containing `openspec/changes`. The target
 must already use OpenSpec. No planning root or change is created here.
 
 ```powershell
-$target = '<target-planning-worktree>'
+$target = (Resolve-Path -LiteralPath '<target-planning-worktree>' -ErrorAction Stop).Path
 uv run --frozen python -m unity_coder.delegated_apply configure --root $target
-git -C $target status --short
+if ($LASTEXITCODE -ne 0) { throw 'Target setup failed. Stop before Apply.' }
+git -C $target status --short -- AGENTS.md openspec/schemas
 ```
 
 Review and version the resulting target instructions and local schema files.
@@ -68,14 +69,49 @@ Compose the following objects using the target's existing deployment policy.
 A trusted Python caller with an existing host may instead use
 `dispatch(root, change, host)` directly. Both paths use `invoke_local`.
 
+## Check routing without dispatch
+
+Run from the trusted framework checkout after setting `$target` above. Replace
+both placeholders with the operator-approved provider name and an existing
+ready change. Keep this shell for execution. This check reads the effective
+Apply instructions and installed package metadata without loading the host,
+calling models, launching Unity or changing task checkboxes.
+
+```powershell
+$env:FRAMEWORK_APPLY_HOST = '<registered-provider-name>'
+$change = '<ready-change-name>'
+@'
+from importlib.metadata import entry_points
+from pathlib import Path
+import os, sys
+from unity_coder.delegated_apply import instructions
+
+root = Path(sys.argv[1]).resolve()
+plan = instructions(root, sys.argv[2])
+name = os.environ["FRAMEWORK_APPLY_HOST"]
+providers = list(entry_points(group="unity_coder.apply_hosts", name=name))
+if len(providers) != 1:
+    raise SystemExit("Expected exactly one registered Apply host")
+print("Delegated Apply:", root, plan["schemaName"], plan["changeName"], name)
+'@ | uv run --frozen python - $target $change
+if ($LASTEXITCODE -ne 0) { throw 'Apply blocked. Fix routing or host registration first.' }
+```
+
+Confirm that the printed root, schema, change and host match the intended
+handoff. This checks registration only. Host availability, authorization and
+contract identity are checked at dispatch. If there is no ready change yet,
+finish planning and repeat the check before execution. If the instructions
+allow direct implementation, stop and inspect the selected planning root
+and local schema overrides.
+
 ## Apply and reconnect
 
 After architecture and execution authorization, use the same command for the
 first handoff and subsequent review reconnections.
 
 ```powershell
-$env:FRAMEWORK_APPLY_HOST = 'team'
-uv run --frozen python -m unity_coder.delegated_apply apply --root $target --change <change>
+uv run --frozen python -m unity_coder.delegated_apply apply --root $target --change $change
+if ($LASTEXITCODE -ne 0) { throw 'Apply stopped. Inspect the reported outcome before proceeding.' }
 ```
 
 The command checks policy, pinned CLI output, pending tasks, planning identity
