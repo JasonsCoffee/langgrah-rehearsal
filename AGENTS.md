@@ -19,10 +19,19 @@ The design is frozen. The original wireframe and its tests were retired.
 regression suite. The initial OpenSpec change was archived with 61/61 tasks
 complete. Check `pnpm exec openspec list` for subsequent work.
 
-On 2026-11-18 the isolated, model-driven code demo passed after human review.
-Visual and art revisions were accepted separately. A combined model-driven
-visual feature and delivery to the actual game remain unverified. See
-[handoff status](HANDOFF.md#status) for evidence and remaining limits.
+**2026-12-15.** Two parallel Gemini 4 Neon Medium coders and an independent
+Codex judge ran through the exported graph with live Unity CLI verification.
+A target owner accepted gameplay and visuals after a separate display revision.
+The target team integrated and published the feature. The framework review
+gate remained at `awaiting_human_review` for that run. See
+[handoff status](HANDOFF.md#status) for the earlier authenticated pass and
+the remaining live checks.
+
+Keep reusable workers, adapters and synthetic fixtures here. Target planning,
+contracts, launch scripts and acceptance records belong in the target Harness.
+Runtime code, assets and permanent gameplay tests belong in the target project.
+Use external Git worktrees for changes and testing. Keep private run state,
+receipts, captures and logs outside the source checkouts.
 
 ## Read before writing code
 

@@ -4,10 +4,11 @@ Codex + OpenSpec plans the work. LangGraph runs isolated coding units through
 Red–Green–Refactor, with sequential verification and human review. Unity/C# is
 the first adapter. Run commands below from the framework repository root.
 
-**Accepted baseline (2026-11-18).** All 61 initial tasks were archived. The
-isolated model-driven run `production-graph-live1` received explicit human
-approval and finalized with `pass`. See [handoff status](HANDOFF.md#status)
-for the scope of that acceptance and the remaining live checks.
+**Latest verified workflow (2026-12-15).** Framework revision `0835b0d`
+supported two parallel Gemini 4 Neon Medium coders, an independent Codex
+judge and live Unity CLI checks. A target owner accepted gameplay and visuals
+after a separate display revision. The target Harness records that acceptance.
+See [handoff status](HANDOFF.md#status) for the exact verification limits.
 
 | I want to… | Start here |
 |---|---|
@@ -16,7 +17,7 @@ for the scope of that acceptance and the remaining live checks.
 | Try the isolated Unity demonstration | [3. Unity demonstration](#3-unity-demonstration) |
 | Execute a feature from OpenSpec | [4. Feature workflow](#4-feature-workflow) |
 | Check progress or handle a stopped run | [5. Progress and review](#5-progress-and-review) |
-| Review implementation status and limits | [Final verification](openspec/changes/archive/2026-11-18-formalize-unity-feature-delivery/verification.md) |
+| Review implementation status and limits | [Current evidence](HANDOFF.md#status) |
 
 ## 1. Offline setup
 
@@ -31,9 +32,15 @@ $env:PYTHONUTF8 = '1'
 uv run pytest -q
 ```
 
-The 2026-12-14 backend consolidation passed 633 offline tests with the existing
-TestResult collection warning. The local server listed unity_coder with 13 nodes.
-No live model or Unity session was used for these checks.
+At the CLI checkpoint, 679 offline tests passed with the existing
+`TestResult` collection warning. Graph discovery listed 13 nodes. Recheck
+locally after changing branches. To inspect OpenSpec work and validate the
+specs, use the pinned CLI.
+
+```powershell
+pnpm exec openspec list
+pnpm exec openspec validate --all --strict
+```
 
 To inspect the graph locally:
 
@@ -52,37 +59,48 @@ server checks graph availability; it does not provision a target or start coding
 
 ## 2. Model configuration
 
-Create the ignored local configuration only if it does not already exist:
+### Subscription coder and independent judge
 
-```powershell
-if (!(Test-Path ai.local.toml)) { Copy-Item ai.example.toml ai.local.toml }
-```
-
-Fill in both `[coder]` and `[judge]` sections:
-
-| Field | Value |
-|---|---|
-| `provider` | `openrouter` — the default configuration loader |
-| `model` | Exact model ID; coder and judge must differ |
-| `api_key` | Your local API key |
-| `base_url` | Leave empty for the default OpenRouter endpoint |
-
-Use an optional positive integer `max_output_tokens` for the role's capability
-limit. See [backend consolidation](docs/backend-consolidation.md) for explicit worker injection and per-stage
-allowances. The connection check below uses the default loader.
-
-For the optional [Antigravity coder](docs/antigravity-coder.md), check the
-signed-in account's five-hour and weekly remaining percentages without a prompt.
+The tested combination requires a trusted host. Sign in to Antigravity CLI
+and Codex CLI separately. Check the intended subscription before dispatch.
+This reports shared five-hour and weekly quota remaining without generating
+code. The run ledger tracks token usage separately.
 
 ```powershell
 uv run --frozen python -m unity_coder.antigravity_usage
 ```
 
+1. Follow the [Antigravity coder guide](docs/antigravity-coder.md) to inject
+   `AntigravityCoder` for Gemini 4 Neon Medium. Give the two implementation
+   units disjoint ownership and separate worktrees.
+2. Configure [CodexModelClient](docs/codex-worker-backend.md) as the independent
+   judge with a fresh working directory. The tested judge was `gpt-6.3-astra`
+   at high effort. Codex dispatch accounting requires explicit authorization
+   and a finite call limit. Actual usage can exceed a reservation.
+3. Wrap each role in `ModelCalls` with the same run ID and durable budget.
+   Supply both to `ModelCodingWorkers` using [host composition](docs/backend-consolidation.md).
+   The quota command checks availability only. It neither selects workers nor
+   authorizes a live run.
+
+### Default OpenRouter configuration
+
+The built-in loader and isolated production example use OpenRouter.
+For this path, create the ignored local configuration if missing.
+
+```powershell
+if (!(Test-Path ai.local.toml)) { Copy-Item ai.example.toml ai.local.toml }
+```
+
+Set `provider = "openrouter"` in both `[coder]` and `[judge]`. Supply a local
+`api_key` and distinct `model` IDs. Leave `base_url` empty for the default
+endpoint. An optional positive `max_output_tokens` sets the role's capability
+limit.
+
 Temperature defaults to zero. Use optional `temperature_mode = "provider"` only
 under an explicitly approved policy. Optional `effort` and `upstream_provider`
 settings are described in [ai.example.toml](ai.example.toml).
 
-The following command makes real API calls and reports each role's connection:
+Only run the following OpenRouter connection check with authorization for real API calls.
 
 ```powershell
 uv run python -m unity_coder.ai_check
@@ -104,6 +122,7 @@ $env:UNITY_HOST = '<dedicated-unity-project>'
 $env:DEMO_GAME_MOUNT = 'Assets/<game-directory>'
 $env:DEMO_ROOT = '<new-empty-external-demo-directory>'
 unity status --json
+unity command --project-path $env:UNITY_HOST --result-only framework capabilities
 uv run --frozen python -m unity_coder.adapters.unity.cli $env:UNITY_HOST
 $env:DEMO_ATTEMPT = '<unique-attempt-id>'
 ```
@@ -136,6 +155,12 @@ The historical presentation rehearsal is archived in the separate Harness.
 
 ## 4. Feature workflow
 
+Start with paired external Git worktrees for the target project and its
+Harness. Pin both revisions. Keep design, OpenSpec, orchestration and review
+records in the Harness. Deliver runtime assets, metadata and permanent tests
+to the target project. Use separate external storage for private evidence.
+The verification host needs its own worktree and `Library/`.
+
 The Architect is Codex using OpenSpec outside the LangGraph execution boundary.
 Load the maintained [framework-architect skill](.agents/skills/framework-architect/SKILL.md)
 to bootstrap a fresh session with the framework's current instructions. It locates
@@ -162,24 +187,28 @@ directory or supply the skill file directly. A global copy still needs the frame
 checkout location (or the optional `FRAMEWORK_ROOT` environment variable). Keep
 installed copies in sync with the versioned skill when it changes.
 
-1. **Plan:** use `$openspec-explore` and `$openspec-propose` in the target's existing
+1. **Plan.** Use `$openspec-explore` and `$openspec-propose` in the target Harness's
    OpenSpec project. Resolve design/wiki/rule conflicts before export.
-2. **Prepare:** have the Architect create compilable shells, explicit bindings,
+2. **Prepare.** Have the Architect create compilable shells, explicit bindings,
    placeholder artwork and the scene/prefab baseline. Validate and identify the
    actual assets before freezing the contract.
-3. **Handoff:** use the maintained
+3. **Handoff.** Use the maintained
    [framework-apply skill](.agents/skills/framework-apply/SKILL.md) to export
    planning provenance and map tasks/tests/units. Runtime contracts live beside
    `spec.md` at `specs/<feature>/contract.v<N>.json`.
-4. **Execute:** the trusted host composes the executor and calls
+4. **Execute.** The trusted host composes the executor and calls
    `unity_coder.cli.invoke_local(boundary, executor)`. It supplies the run lease,
    persistent budget, isolated workspaces, model workers, blocking verifier,
    preflight and authenticated review gate. Test preparation/review/Red precedes
    global test freeze and implementation dispatch.
-5. **Review:** inspect the exact verified candidate. Implementation defects repair
-   within the contract; layout or requirement changes return to the Architect for
-   a consecutive contract version, retaining the same run budget.
-6. **Finish:** after explicit human acceptance, have the trusted host call
+5. **Review.** For visual work, supply entry points, references, launch steps
+   and required interactions. Capture the live Game view and exercise controls
+   in Play Mode. Check visible state changes, including failure and replay.
+   Reverify each changed candidate and bind review to the exact revision.
+   Repair implementation defects within the contract. Return layout or
+   requirement changes to the Architect for the next contract version and
+   retain the same run budget.
+6. **Finish.** After explicit human acceptance, have the trusted host call
    `services.confirm_constraints(request, entries)` for any confirmed learned
    constraints before resuming finalization. Complete provenance and reconcile
    eligible planning tasks. Verify, synchronize specs and archive through OpenSpec.
@@ -218,8 +247,7 @@ and interaction guidance. Progress alone is never acceptance.
 Use `ProductionExecutor.request_cancel()` from the trusted host to request
 cancellation. Already-active operations must settle before the cancelled result.
 
-The [accepted demo](openspec/changes/archive/2026-11-18-formalize-unity-feature-delivery/live-evidence/production-graph-accepted/acceptance-audit.json)
-completed through the trusted review gate with no learned constraints. Live
-verification of a nonempty constraint write remains open. The visual baseline
-and artwork were approved separately. A combined model-driven visual feature
-and actual game delivery remain outside this acceptance.
+An owner may accept delivery through a separate target process. Record that
+decision against the exact verified revision in the Harness. Keep the graph's
+reported outcome intact. Only an authenticated decision and successful
+framework finalization establish `pass`. See [current evidence](HANDOFF.md#status).
