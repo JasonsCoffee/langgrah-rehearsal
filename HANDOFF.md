@@ -31,6 +31,15 @@ revision and a live nonempty managed-constraint write. A focused delivery
 does not establish full target regression coverage. Preserve the original
 review, evidence and budget when investigating a stopped run.
 
+## Independent review and Verify
+
+The reusable executor now requests an independent final code assessment
+after full-suite success. Its evidence is bound to the human review offer.
+[OpenSpec Verify](docs/delegated-apply.md#openspec-verify) checks that same
+assessment against the completed worktree and reconciled planning tasks.
+Reconfigure existing targets for the new instructions. The earlier live
+rehearsals predate this integration.
+
 ## Current backend integration
 
 The Architect prepares a contract outside the graph. A trusted host composes

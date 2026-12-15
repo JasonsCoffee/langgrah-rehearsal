@@ -138,7 +138,9 @@ APIs, verify the durable pass and approved parent/completion ancestry, and confi
 reviewed execution files remain unchanged. Preserve budgets and prior evidence.
 
 Only then reconcile covered OpenSpec tasks; eligibility is advisory, so inspect
-each mapping. Follow requested verification, spec synchronization and archive
+each mapping. For delegated targets run the independent Judge evidence check
+in docs/delegated-apply.md during OpenSpec Verify. Treat a failed or missing
+check as a critical blocker. Follow requested verification, spec synchronization and archive
 through the relevant OpenSpec skills. Report acceptance criteria met and unmet.
 
 Actual-project delivery remains Architect-owned and separately scoped. Transfer

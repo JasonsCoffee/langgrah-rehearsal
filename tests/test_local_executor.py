@@ -34,6 +34,10 @@ class Workers:
     def review_tests(self, unit, files, operation_id):
         return "Independent test validity and criterion coverage checked"
 
+    def final_review(self, evidence, files, operation_id):
+        return {"judge": "offline-reviewer", "coder": "offline-implementer",
+                "verdict": {"summary": "Reviewed", "tasks": {self.task_ref: "Covered"}, "findings": []}}
+
     def judge(self, unit, evidence, files, operation_id):
         return "implementation", "Repair the owned behavior"
 
@@ -49,6 +53,7 @@ def local(workspace, tmp_path):
     review = ReviewGate(RunLifecycle(state,"run1",contract_version=1,contract_sha256=contract.sha256),
                         authenticate_human=lambda value:"human" if value=="credential" else None)
     workers = Workers()
+    workers.task_ref = contract.task_links[0].task_ref
     verifications = []
     def verify(request,root,patches):
         assert git(root,"rev-parse","HEAD") == request.candidate_revision

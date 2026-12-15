@@ -38,6 +38,22 @@ Only the Architect reconciles mapped tasks after verified accepted pass.
 """
 
 
+VERIFY_POLICY = """## Independent OpenSpec Verify
+
+For OpenSpec Verify (including pre-archive review) run the following from
+the trusted framework checkout using the original external run state and
+clean completion worktree. This reads the independent final Judge evidence.
+
+    uv run --frozen python -m unity_coder.delegated_apply verify --root <planning-root> --change <change> --state-root <private-state-root> --run-id <run-id> --candidate <completion-worktree>
+
+Treat a missing, stale or failed check as a critical blocker. Do not replace
+it with self-review or mark the change ready for archive. Include the Judge
+summary and task assessments in the normal OpenSpec Verify report. Check
+completeness, correctness and coherence against the original artifacts.
+Only an authenticated human decision can authorize framework acceptance.
+"""
+
+
 class ApplyBlocked(ValueError):
     """Operator-facing diagnostics with no target or provider data."""
 
@@ -97,6 +113,10 @@ def _files(root: Path) -> dict[Path, bytes]:
         if b"## Delegated OpenSpec Apply" in existing:
             raise ApplyBlocked("Review modified Apply policy")
         existing += (b"\n\n" if existing else b"") + POLICY.encode()
+    if VERIFY_POLICY not in existing.decode().replace("\r\n", "\n"):
+        if b"## Independent OpenSpec Verify" in existing:
+            raise ApplyBlocked("Review modified Verify policy")
+        existing += b"\n" + VERIFY_POLICY.encode()
     files[agents] = existing
     return files
 
@@ -110,7 +130,7 @@ def configure(root: Path) -> None:
             path.write_bytes(data)
 
 
-def instructions(root: Path, change: str) -> dict[str, object]:
+def instructions(root: Path, change: str, *, verifying: bool = False) -> dict[str, object]:
     root = _target(root)
     if "/" in portable_path(change) or change.startswith("-"):
         raise ApplyBlocked("Expected one change name")
@@ -123,6 +143,11 @@ def instructions(root: Path, change: str) -> dict[str, object]:
         timeout=45, env={**os.environ, "OPENSPEC_TELEMETRY": "0"})
     raw = _object(json.loads(proc.stdout))
     schema = raw.get("schemaName")
+    if verifying:
+        if (raw.get("changeName") != change or schema not in SCHEMAS or raw.get("state") != "all_done"
+                or raw.get("missingArtifacts") or Path(raw["root"]["path"]).resolve() != root):
+            raise ApplyBlocked("Verify needs the original planning root and all tasks reconciled")
+        return raw
     if (raw.get("changeName") != change or not isinstance(schema, str) or schema not in SCHEMAS
             or str(raw.get("instruction")).strip() != _instruction(schema).strip()):
         raise ApplyBlocked("OpenSpec returned a different change or policy")
@@ -167,16 +192,27 @@ def dispatch(root: Path, change: str, host: Host | None = None) -> dict[str, obj
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="operation", required=True)
-    for name in ("configure", "apply"):
+    for name in ("configure", "apply", "verify"):
         command = commands.add_parser(name)
         command.add_argument("--root", type=Path, required=True)
-        if name == "apply":
+        if name == "verify":
+            command.add_argument("--state-root", type=Path, required=True)
+            command.add_argument("--candidate", type=Path, required=True)
+            command.add_argument("--run-id", required=True)
+        if name != "configure":
             command.add_argument("--change", required=True)
     args = parser.parse_args(argv)
     step = "target configuration"
     try:
         if args.operation == "configure":
             configure(args.root)
+            return 0
+        if args.operation == "verify":
+            from .openspec_verify import verify
+            step = "independent Judge evidence, human approval or candidate mismatch"
+            raw = instructions(args.root, args.change, verifying=True)
+            report = verify(args.root.resolve(), raw, args.state_root, args.run_id, args.candidate)
+            print(json.dumps(report, sort_keys=True))
             return 0
         step = "OpenSpec readiness or trusted host dispatch"
         report = dispatch(args.root, args.change)
@@ -189,6 +225,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         step = str(exc)
     except Exception as exc:
         step += f" ({type(exc).__name__})"
+    if args.operation == "verify":
+        print(f"Verify blocked: {step}. Do not archive.", file=sys.stderr)
+        return 2
     print(f"Apply blocked: {step}. No direct implementation. Check policy, "
           "FRAMEWORK_APPLY_HOST and retained run evidence.", file=sys.stderr)
     return 2

@@ -13,6 +13,7 @@ import re
 
 from .contracts import ArtifactRef, Contract, _object, _text
 from .journal import run_prefix
+from .final_review import read_final, validate_review
 from .ownership import confined_path, portable_path
 from .progress import ProgressStore
 from .storage import atomic_write, file_guard
@@ -152,6 +153,7 @@ class ArchitectBoundary:
                                  contract_sha256=self.contract.sha256).status()
         result = self._read("result")
         review_package = None
+        independent_review = None
         action, accepted = "resume" if progress else "start", False
         if result is not None:
             self._identity(result)
@@ -177,6 +179,12 @@ class ArchitectBoundary:
                     review_package = record.get('package')
                     if review_package is not None and _object(review_package).get('request') != request:
                         raise ValueError('Stale review guidance')
+                    if any("/final-review-" in ref for ref in refs):
+                        if len(refs) != 2 or refs != record.get("evidence_refs"):
+                            raise ValueError("Inconsistent final review references")
+                        assessment = read_final(self.state_root, (refs[0], refs[1]), request)["result"]
+                        validate_review(assessment, {t.task_ref for t in self.contract.task_links}, set())
+                        independent_review = {"judge": assessment["judge"], **assessment["verdict"]}
                     decision = record.get("decision")
                     if decision not in ("pending", "accept", "implementation", "contract"):
                         raise ValueError("Unknown review decision")
@@ -192,7 +200,7 @@ class ArchitectBoundary:
                     accepted, action = True, "ended"
         mapped = {link.task_ref for link in self.contract.task_links}
         return {"result": result, "progress": progress, "next_action": action,
-                "review_package": review_package,
+                "review_package": review_package, "independent_review": independent_review,
                 "eligible_tasks": sorted(mapped) if accepted else [],
                 "unmapped_tasks": [task.task_ref for task in self.context.tasks if task.task_ref not in mapped]}
 

@@ -105,6 +105,16 @@ Architect for the next contract version. Never manufacture approval or substitut
 model feedback for human identity. Accepted completion must descend from the
 approved candidate and may only add accepted constraint metadata.
 
+## Final Judge and OpenSpec Verify
+
+Allow for a final independent Judge call after full-suite success. Show its
+findings and the exact candidate to the human. Never infer human acceptance
+from a favorable model assessment. After authenticated pass and task
+reconciliation, follow docs/delegated-apply.md, section OpenSpec Verify.
+Run the delegated_apply verify command with the trusted state root and
+completion worktree. Include the Judge assessments in the normal Verify
+report. Missing evidence, uncovered tasks and changed inputs block archive.
+
 ## Reconcile as Architect
 
 Only accepted pass permits task reconciliation. `eligible_tasks` is advisory:

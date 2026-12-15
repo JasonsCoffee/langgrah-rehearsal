@@ -240,7 +240,9 @@ installed copies in sync with the versioned skill when it changes.
    persistent budget, isolated workspaces, model workers, blocking verifier,
    preflight and authenticated review gate. Test preparation/review/Red precedes
    global test freeze and implementation dispatch.
-5. **Review.** For visual work, supply entry points, references, launch steps
+5. **Review.** Budget for [independent final review](docs/delegated-apply.md#independent-final-review)
+   after the full suite passes. Only a human may accept the reviewed candidate.
+   For visual work, supply entry points, references, launch steps
    and required interactions. Capture the live Game view and exercise controls
    in Play Mode. Check visible state changes, including failure and replay.
    Reverify each changed candidate and bind review to the exact revision.
@@ -250,7 +252,8 @@ installed copies in sync with the versioned skill when it changes.
 6. **Finish.** After explicit human acceptance, have the trusted host call
    `services.confirm_constraints(request, entries)` for any confirmed learned
    constraints before resuming finalization. Complete provenance and reconcile
-   eligible planning tasks. Verify, synchronize specs and archive through OpenSpec.
+   eligible planning tasks. Run the [Judge evidence check](docs/delegated-apply.md#openspec-verify)
+   during OpenSpec Verify. Stop on missing or stale evidence before sync or archive.
 
 There is currently no standalone shell `run` command that constructs a production
 host from contract JSON. [production_graph.py](examples/isolated_demo/production_graph.py)

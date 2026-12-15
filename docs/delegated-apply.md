@@ -127,9 +127,75 @@ from a rejection. Request contract revision for rework. Only after accepted
 pass may the Architect reconcile eligible tasks against complete evidence.
 Verification, synchronization and archive stay with the Architect.
 
+## Independent final review
+
+After the last successful full-suite check, the local executor asks the
+configured Judge to review the final candidate before offering it to the
+human. This is a separate call from test preparation and defect routing.
+Allow for it in the Judge's call limit and shared run budget. The default
+`StageTokenBudgets.final_review` allocation is 32,768 output tokens. A
+uniform output allowance overrides it. Remove any target-only duplicate
+final call when adopting the framework step.
+
+The Judge receives the scoped source and tests, contract spec, coding rules,
+unit ownership, task and test links, candidate revision and passed test IDs.
+Coder identities, patch explanations, model transcripts, raw Editor logs
+and unrelated planning documents stay out of the prompt. The Judge checks
+specification compliance, quality and each mapped task. The trusted executor
+records the reviewer and coder models separately. A custom worker must
+provide `final_review(evidence, files, operation_id)` with the same structured
+response as `ModelCodingWorkers`. Never substitute an approval stub.
+
+A blocking implementation finding returns to bounded coding and fresh
+verification. Contract findings or exhausted repair allowances return to
+the Architect, subject to the existing budget governor. A missing reviewer
+or unusable response blocks the run. Reconcile interrupted calls through
+the existing durable effect and usage procedures. A clear report allows
+the human review offer. Read the Judge summary and task assessments in
+the boundary report's `independent_review` field. This evidence cannot
+authorize acceptance, mark tasks or
+finalize the candidate.
+
+## OpenSpec Verify
+
+**Upgrade existing configured targets.** Run [configure](#configure-once)
+again in their planning worktree to add the Verify instructions to AGENTS.md.
+Keep the local schemas and generated OpenSpec skills intact. Changes accepted
+before final Judge evidence was recorded cannot satisfy this new check.
+Never backfill a verdict or manufacture a human decision.
+
+Once the trusted host has finalized a human-approved candidate, the Architect
+checks the evidence and reconciles only covered task checkboxes. During
+OpenSpec Verify, run the following from the trusted framework checkout, using
+the same planning worktree and the host's private state. Use the original
+clean completion worktree, before any downstream merge or cherry-pick.
+
+```powershell
+$state = '<trusted-run-state-root>'
+$run = '<run-id>'
+$candidate = '<clean-completion-worktree>'
+uv run --frozen python -m unity_coder.delegated_apply verify --root $target --change $change --state-root $state --run-id $run --candidate $candidate
+if ($LASTEXITCODE -ne 0) { throw 'Verify blocked. Do not archive.' }
+```
+
+This read-only command reuses the independent assessment already made on
+the final code. It launches no models. It checks the selected schema, task
+identities and planning hashes, permits checkbox reconciliation only, and
+requires coverage of every tracked task by this run. It also checks the
+authenticated acceptance record, full-suite evidence, hashed Judge report,
+approved parent and metadata-only completion. Multi-run aggregation is not
+supported. Leave partially covered changes open.
+
+Include the returned Judge summary, per-task assessments and evidence
+references in the normal OpenSpec Verify report. Treat any failed check as
+a critical blocker. Independently inspect the planning artifacts for
+completeness, correctness and coherence. Resolve discrepancies before
+synchronizing or archiving. A successful check neither changes planning
+files nor grants permission to archive, merge or publish.
+
 ## Regression checks
 
-Run `uv run --frozen pytest -q tests/test_delegated_apply.py` after installing
+Run `uv run --frozen pytest -q tests/test_delegated_apply.py tests/test_final_review.py` after installing
 the pinned Node dependencies. A skipped integration suite provides no proof
 of CLI routing. Fixtures exercise real OpenSpec discovery and LangGraph with
 disposable Git repositories, offline workers and a simulated human credential.

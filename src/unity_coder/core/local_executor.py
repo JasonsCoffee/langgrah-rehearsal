@@ -19,6 +19,7 @@ from .dossiers import DossierUnit, emit_dossier
 from .evidence import TestResult, Violation
 from .execution_host import ExecutionHost
 from .effects import DurableEffects
+from .final_review import read_final, validate_review
 from .integration import invalidate_dependents
 from .executor import StepResult
 from .loop_control import Attempt, Observation, RetryPolicy, RetryState
@@ -48,6 +49,7 @@ class ExecutionCancelled(Exception):
 class CodingWorkers(Protocol):
     def code(self, unit: Unit, stage: str, files: Mapping[str, str], feedback: str, operation_id: str) -> WorkerPatch: ...
     def review_tests(self, unit: Unit, files: Mapping[str, str], operation_id: str) -> str: ...
+    def final_review(self, evidence: VerificationResult, files: Mapping[str, str], operation_id: str) -> dict: ...
     def judge(self, unit: Unit, evidence: VerificationResult, files: Mapping[str, str], operation_id: str) -> tuple[str, str]: ...
 
 
@@ -464,6 +466,55 @@ class LocalExecutionServices:
             self.tdd._states[unit_id] = replace(self.tdd.state(unit_id),stage="green_coding")
         return StepResult("code",self._statuses())
 
+    def _final_review(self, evidence: VerificationResult, operation: str) -> StepResult | None:
+        request = evidence.request
+        if (not request.full_suite or not evidence.full_suite_verified or evidence.gate != "tests"
+                or evidence.violations or evidence.failed_tests or not evidence.test_result
+                or evidence.test_result.failed):
+            raise ValueError("Final review requires passing full-suite evidence")
+        reviewer = getattr(self.workers, "final_review", None)
+        if not callable(reviewer):
+            raise ModelError("Missing independent final reviewer")
+        tests = confined_path(self.root, self.state["evidence_ref"]).read_bytes()
+        identity = {"request": asdict(request), "tests_sha256": sha256(tests).hexdigest(),
+                    "tasks": [asdict(t) for t in self.contract.task_links]}
+        name = "final-review-" + operation
+        record = self.effects.call(name, identity, lambda: reviewer(evidence, self._context(), name))
+        self._check_cancel()
+        implementers = {u.id for u in self.tdd.units.values() if u.role == "impl"}
+        try:
+            validate_review(record, {t.task_ref for t in self.contract.task_links}, implementers)
+        except (ValueError, TypeError):
+            raise ModelError("Invalid final review receipt") from None
+        raw = json.dumps({"identity": identity, "result": record}, sort_keys=True).encode()
+        ref = self.prefix + "/evidence/final-review-" + sha256(raw).hexdigest() + ".json"
+        atomic_write(self.root, ref, raw)
+        self.state["final_review_ref"] = ref
+        findings = record["verdict"]["findings"]
+        if not findings:
+            return None
+        defects = []
+        for finding in findings:
+            uid = finding["unit_id"]
+            unit = self.tdd.units[uid]
+            reason = finding["reason"]
+            action = self.retry.evaluate(uid, Observation("tests", ("final-review:" + reason,),
+                request.test_selection, request.environment_sha256, request.contract_sha256,
+                self.integration.base_revision), judge_class=finding["defect_class"], stage="final_review")
+            if action.defect_class == "contract":
+                defects.append(DossierUnit(uid, "contract", unit.spec_ref, "tests",
+                    (self.state["evidence_ref"], ref), reason, self.retry.state(uid).failed_attempts,
+                    ("final_review",)))
+        if defects:
+            return self._contract_rework(tuple(defects), "Final code review requires contract revision")
+        changed = tuple(finding["unit_id"] for finding in findings)
+        unaffected = invalidate_dependents(self.contract, changed, dict.fromkeys(implementers, True))
+        group = sorted(implementers - set(unaffected))
+        for uid in group:
+            self.tdd._states[uid] = replace(self.tdd.state(uid), stage="green_coding")
+        self.state.update(group=group, feedback=json.dumps({"final_review": findings}))
+        return StepResult("code", self._statuses())
+
     def _step(self, stage: str, operation: str) -> StepResult:
         if stage in ("repair","rework"):
             record = self.review.state()
@@ -599,17 +650,27 @@ class LocalExecutionServices:
                 if self.tdd.state(unit_id).stage == "refactor_coding":
                     self.tdd.finish_refactor(unit_id,behavior)
             remaining = any(u.role=="impl" and self.tdd.state(u.id).stage!="complete" for u in self.tdd.units.values())
-            return StepResult("code" if remaining else "review",self._statuses())
+            if remaining:
+                return StepResult("code", self._statuses())
+            return self._final_review(evidence, operation) or StepResult("review", self._statuses())
         if stage == "refactor":
             self._code(tuple(self.state["group"]),"refactor",operation)
             return StepResult("final_verify",self._statuses())
         if stage == "review":
             evidence = _verification(self.state["verification"])
-            result = self.review.offer(evidence,self._files(),evidence_refs=(self.state["evidence_ref"],),
+            if git(self.integration.path,"rev-parse","HEAD").decode().strip() != evidence.request.candidate_revision:
+                raise ValueError("Review candidate changed after verification")
+            refs = (self.state["evidence_ref"], self.state["final_review_ref"])
+            read_final(self.root, refs, json.loads(json.dumps(asdict(evidence.request))))
+            result = self.review.offer(evidence,self._files(),evidence_refs=refs,
                                       package=self.review_package(evidence.request))
             return StepResult("ended",self._statuses(),result)
         if stage == "finalize":
             evidence = _verification(self.state["verification"])
+            refs = (self.state["evidence_ref"], self.state["final_review_ref"])
+            if list(refs) != self.review.state()["evidence_refs"]:
+                raise ValueError("Final review evidence references changed")
+            read_final(self.root, refs, json.loads(json.dumps(asdict(evidence.request))))
             result = self._complete(evidence.request)
             return StepResult("ended",self._statuses(),result)
         raise ValueError("Unsupported local execution stage")
