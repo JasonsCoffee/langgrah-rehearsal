@@ -282,12 +282,15 @@ class LocalExecutionServices:
             result = BudgetGovernor(self.manager,self.integration,self.budget).abandon(
                 reconcile_workers=lambda:True,input_tokens=exc.input_tokens,output_tokens=exc.output_tokens)
             report = StepResult("ended",self._statuses(),result)
-        except ModelError:
+        except ModelError as error:
             try:self._check_cancel()
             except ExecutionCancelled:
                 report = self._end('cancelled','Explicit cancellation; uncertain worker receipts retained',())
             else:
-                report = self._end("operational","Model transport requires reconciliation",())
+                reason = ("Model exceeded dispatch allocation. Reconcile usage before recovery."
+                          if error.diagnostics.get("failure_kind") == "allocation_overrun"
+                          else "Model transport requires reconciliation")
+                report = self._end("operational", reason, ())
         except Exception:
             try:self._check_cancel()
             except ExecutionCancelled:

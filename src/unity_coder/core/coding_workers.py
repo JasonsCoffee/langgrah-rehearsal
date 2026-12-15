@@ -32,6 +32,26 @@ class StageTokenBudgets:
                 raise ValueError('Stage output allocations must be positive integers')
 
 
+    @classmethod
+    def for_frozen_run(cls, *, implementers: int, test_units: int, coder_output: int,
+                       judge_output: int, remaining: Mapping[str, int],
+                       coder_cap: int | None = None, judge_cap: int | None = None) -> "StageTokenBudgets":
+        """Preflight one Green/Refactor pair per unit, test reviews and final review."""
+        counts = (implementers, test_units, coder_output, judge_output,
+                  *(remaining.get(key) for key in ("input", "output", "coder", "judge")))
+        if any(type(n) is not int or n < 1 for n in counts):
+            raise ValueError("Positive run allowances and unit counts required")
+        for requested, cap in ((coder_output, coder_cap), (judge_output, judge_cap)):
+            if cap is not None and (type(cap) is not int or requested > cap):
+                raise ValueError("Stage exceeds model cap")
+        coding, judging = 2 * implementers, test_units + 1
+        if (coding > remaining["coder"] or judging > remaining["judge"]
+                or coding * coder_output + judging * judge_output > remaining["output"]):
+            raise ValueError("Insufficient allowance for coding and independent review")
+        return cls(test_authoring=coder_output, green=coder_output, refactor=coder_output,
+                   test_review=judge_output, defect_judgment=judge_output, final_review=judge_output)
+
+
 class ModelCodingWorkers:
     def __init__(self, contract: Contract, coder: ModelCalls, judge: ModelCalls, *,
                  max_output_tokens: int | None = None,

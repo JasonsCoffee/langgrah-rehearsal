@@ -148,10 +148,13 @@ class AntigravityCoder(ModelClient):
             text = _answer(events, result)
             if (counts["input_tokens"] > self.reserve_input(prompt)
                     or counts["output_tokens"] > max_output_tokens):
-                raise ModelError("Antigravity usage exceeded dispatch allocation")
+                raise ModelError("Antigravity usage exceeded dispatch allocation",
+                                 diagnostics={**counts, "failure_kind": "allocation_overrun"})
             return ModelReply(text, counts["input_tokens"], counts["output_tokens"],
                               result["conversation_id"], MODEL)
-        except (ValueError, KeyError, TypeError, AttributeError):
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            if isinstance(exc, ModelError) and exc.diagnostics.get("failure_kind") == "allocation_overrun":
+                raise
             raise ModelError("Antigravity response rejected; reconcile before retry",
                              diagnostics=counts) from None
         finally:

@@ -187,7 +187,9 @@ class CodexModelClient(ModelClient):
             if callable(close):close()
         receipt = {'operation_id':operation_id,'policy_sha256':self.policy.sha256,
             'prompt_sha256':sha256(prompt.encode()).hexdigest(),**asdict(result)}
-        atomic_write(self.state,'codex-receipts/'+key+'.json',json.dumps(receipt,sort_keys=True).encode())
+        # Scope receipts like claims without adding another long directory to Windows paths.
+        receipt_key = sha256((self.policy.sha256 + ":" + operation_id).encode()).hexdigest()
+        atomic_write(self.state,'codex-receipts/'+receipt_key+'.json',json.dumps(receipt,sort_keys=True).encode())
         if result.input_tokens>request['input_allocation'] or result.output_tokens>max_output_tokens:
             raise ModelError('Codex actual usage exceeded dispatch allocation',diagnostics={
                 'input_tokens':result.input_tokens,'output_tokens':result.output_tokens})
