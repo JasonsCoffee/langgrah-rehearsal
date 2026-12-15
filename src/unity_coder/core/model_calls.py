@@ -29,6 +29,7 @@ def judge_prompt(evidence: JudgeInput) -> str:
 
 class ModelCalls:
     def __init__(self, client: ModelClient, budget: BudgetLedger, run_id: str) -> None:
+        client.validate_run(budget.root, run_id)
         self.client, self.budget = client, budget
         self.prefix = run_prefix(run_id) + '/model-calls'
         if budget.path != run_prefix(run_id) + '/budget.json':
@@ -57,6 +58,8 @@ class ModelCalls:
                 raise ModelError('Paid call identity changed; no automatic replay')
             # UTF-8 byte count plus framing allowance is conservative for input
             # tokenization. Actual provider-reported usage remains authoritative.
+            if prior is None:
+                self.client.before_dispatch()
             self.budget.reserve(call_id, unit_id, self.client.reserve_input(prompt), max_output_tokens)
             if prior:
                 if 'reply' not in prior:

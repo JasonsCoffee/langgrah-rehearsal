@@ -10,7 +10,7 @@ appear in code, docs, or config. After copying it to another machine, run
 ## Current backend integration
 
 Read [backend consolidation](docs/backend-consolidation.md) before using the historical deployment notes below.
-The default model loader still uses OpenRouter. Optional Codex and direct clients
+The default model loader still uses OpenRouter. Optional [Antigravity](docs/antigravity-coder.md), Codex and direct clients
 require explicit host composition. Target scripts and command registrations
 live in the separate Harness. Historical fixture paths describe past runs.
 

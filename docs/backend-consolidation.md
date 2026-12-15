@@ -32,6 +32,9 @@ historical planning change is imported as an active framework change.
    call before reservation. The [resilience rules](runtime-resilience.md)
    govern uncertain usage, recovery grants and feedback after restart.
 
+The [Antigravity coder](antigravity-coder.md) supports Gemini 4 Neon Medium
+through the signed-in CLI and reports remaining quota for both windows.
+
 For an explicitly approved direct coder, `direct_deepseek_client.load_direct_config`
 reads a separate local coder profile. Pass the returned key and configured cap
 to `DirectDeepSeekClient` with a private state directory. The client pins its

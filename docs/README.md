@@ -26,6 +26,7 @@ that adapter, not assumptions in the design.
 | [decisions.md](decisions.md) | Decision log with rationale and rejected alternatives |
 | [dev-environment.md](dev-environment.md) | Workstation setup: interpreter pinning, toolchain, dev server, Windows tuning |
 | [runtime-resilience.md](runtime-resilience.md) | Model output, context, feedback and owner-reconciliation amendments |
+| [antigravity-coder.md](antigravity-coder.md) | Subscription coder, authorization and remaining quota |
 | [codex-worker-backend.md](codex-worker-backend.md) | Optional session isolation, usage and authorization |
 | [backend-consolidation.md](backend-consolidation.md) | Backend composition, evidence handling and migration |
 

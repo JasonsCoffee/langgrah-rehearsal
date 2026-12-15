@@ -71,6 +71,13 @@ Use an optional positive integer `max_output_tokens` for the role's capability
 limit. See [backend consolidation](docs/backend-consolidation.md) for explicit worker injection and per-stage
 allowances. The connection check below uses the default loader.
 
+For the optional [Antigravity coder](docs/antigravity-coder.md), check the
+signed-in account's five-hour and weekly remaining percentages without a prompt.
+
+```powershell
+uv run --frozen python -m unity_coder.antigravity_usage
+```
+
 Temperature defaults to zero. Use optional `temperature_mode = "provider"` only
 under an explicitly approved policy. Optional `effort` and `upstream_provider`
 settings are described in [ai.example.toml](ai.example.toml).

@@ -139,6 +139,12 @@ class ModelClient:
             raise ValueError('Model timeout must be bounded to 180 seconds')
         self.config, self.transport, self.timeout = config, transport, timeout
 
+    def validate_run(self, root: Path, run_id: str) -> None:
+        """Run-scoped clients must bind their durable state to the caller's ledger."""
+
+    def before_dispatch(self) -> None:
+        """Check availability before reserving a new call. Cached calls skip this."""
+
     def request_identity(self) -> dict[str, object]:
         """Backend-specific identity; legacy HTTP receipts remain unchanged."""
         return {}
