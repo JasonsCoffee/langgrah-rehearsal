@@ -35,9 +35,11 @@ class ModelCalls:
         if budget.path != run_prefix(run_id) + '/budget.json':
             raise ValueError('Model accounting must belong to the same run')
 
-    def generate(self, call_id: str, unit_id: str, prompt: str, *, max_output_tokens: int) -> ModelReply:
+    def generate(self, call_id: str, unit_id: str | None, prompt: str, *, max_output_tokens: int) -> ModelReply:
         if not call_id or not prompt.strip():
             raise ValueError('Valid call identity, prompt and output reservation required')
+        if unit_id is None and self.client.config.role != "judge":
+            raise ValueError("Only the Judge may request contract-wide review")
         self.client.validate_output_limit(max_output_tokens)
         token = sha256(call_id.encode()).hexdigest()
         path = self.prefix + '/' + token + '.json'

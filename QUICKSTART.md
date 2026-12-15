@@ -33,6 +33,17 @@ $env:PYTHONUTF8 = '1'
 uv run pytest -q
 ```
 
+On Windows, long temporary paths can cause `WinError 3` when writing
+hashed Codex receipts. If this happens, run the suite with a fresh short
+directory under a private scratch root. Pytest clears an existing base
+directory, so always choose a new one.
+
+```powershell
+$base = Join-Path $scratchRoot ([guid]::NewGuid().ToString('N').Substring(0, 8))
+if (Test-Path $base) { throw 'Choose a fresh directory' }
+uv run pytest -q --basetemp=$base
+```
+
 At the CLI checkpoint, 679 offline tests passed with the existing
 `TestResult` collection warning. Graph discovery listed 13 nodes. Recheck
 locally after changing branches. To inspect OpenSpec work and validate the

@@ -126,7 +126,7 @@ class ModelCodingWorkers:
             "Group defects by implementation unit, at most one entry per affected unit with "
             "unit_id, defect_class (implementation or contract), reason (actionable string). "
             "Use contract for defective requirements or frozen tests.\n" + json.dumps(context, sort_keys=True))
-        reply = self.judge_calls.generate(operation_id, "final-review", prompt,
+        reply = self.judge_calls.generate(operation_id, None, prompt,
                                           max_output_tokens=self.token_budgets.final_review)
         try:
             verdict = _object(reply.text, {"summary", "tasks", "findings"})

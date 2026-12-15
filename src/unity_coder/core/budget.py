@@ -1,6 +1,7 @@
 """Run-wide pre-dispatch reservations with conservative uncertain accounting."""
 from collections.abc import Mapping
 import json
+import re
 from pathlib import Path
 from .journal import run_prefix
 from .storage import atomic_write, file_guard
@@ -90,7 +91,7 @@ class BudgetLedger:
                         raise ValueError('Transitive lineage missing')
             cycles[key]=value;self._save(state)
 
-    def reserve(self,call_id: str,unit_id: str,input_tokens: int,output_tokens: int) -> None:
+    def reserve(self,call_id: str,unit_id: str | None,input_tokens: int,output_tokens: int) -> None:
         _amounts(input_tokens,output_tokens)
         if not call_id:
             raise ValueError('Call identity required')
@@ -98,7 +99,12 @@ class BudgetLedger:
             state=self._read();version=len(state['cycles'])
             if state.get('stopped'):
                 raise ValueError('Run budget is stopped; reconcile existing usage only')
-            if not version or unit_id not in state['cycles'][str(version)]['lineages']:
+            # Contract-wide review contributes to run totals without inventing a lineage.
+            if unit_id is None:
+                if not version or not re.fullmatch(
+                        rf'final-review-v{version}-step[1-9][0-9]*-final_verify', call_id):
+                    raise ValueError('Expected a final review operation for the current cycle')
+            elif not version or unit_id not in state['cycles'][str(version)]['lineages']:
                 raise ValueError('Unknown unit/cycle')
             value={'unit':unit_id,'version':version,'reserved':[input_tokens,output_tokens]}
             if call_id in state['calls']:

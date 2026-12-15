@@ -137,6 +137,14 @@ Allow for it in the Judge's call limit and shared run budget. The default
 uniform output allowance overrides it. Remove any target-only duplicate
 final call when adopting the framework step.
 
+Use the standard shared BudgetLedger. The final Judge call covers the whole
+contract. Its ledger entry has a null unit and counts once toward run totals
+and limits. Unit totals and successor lineages exclude that cost. Only the
+Judge can dispatch a unitless model call for the current cycle's final review.
+Test review and defect routing still charge their respective units. Preserve
+existing receipts when upgrading. Never reassign historical calls or replay
+pending operations under a different identity.
+
 The Judge receives the scoped source and tests, contract spec, coding rules,
 unit ownership, task and test links, candidate revision and passed test IDs.
 Coder identities, patch explanations, model transcripts, raw Editor logs
