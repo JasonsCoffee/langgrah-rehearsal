@@ -82,6 +82,11 @@ precede global test freeze and implementation dispatch.
 
 ## Execute or reconnect through the trusted host
 
+Check the target's AGENTS.md and effective Apply instruction. When either
+requires delegated Apply, follow framework-apply and docs/delegated-apply.md
+from the framework checkout. Keep preparation separate from coding. A missing
+or failed host blocks implementation. Never switch to the generic task loop.
+
 Proceed when execution is within the user's scope and prerequisites are concrete.
 There is no generic shell `run` command that constructs a production host from a
 contract. `examples/isolated_demo/production_graph.py` is a fixture-specific example,

@@ -1,0 +1,198 @@
+"""Opt-in OpenSpec Apply routing. Only a trusted installation supplies the host."""
+import argparse
+from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
+from importlib.metadata import entry_points
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from .cli import invoke_local
+from .core.architect_boundary import ArchitectBoundary, discover_context
+from .core.contracts import _object
+from .core.executor import ProductionExecutor
+from .core.ownership import confined_path, portable_path
+
+Host = Callable[[Path, dict[str, object]],
+                AbstractContextManager[tuple[ArchitectBoundary, ProductionExecutor]]]
+FRAMEWORK = Path(__file__).resolve().parents[2]
+PACKAGE = FRAMEWORK / "node_modules/@fission-ai/openspec"
+SCHEMAS = {"spec-driven": PACKAGE / "schemas/spec-driven",
+           "superpowers": FRAMEWORK / "openspec/schemas/superpowers"}
+POLICY = """## Delegated OpenSpec Apply
+
+For every OpenSpec Apply request use LangGraph exclusively. This replaces the
+generic Apply implementation loop for both spec-driven and superpowers.
+Use framework-architect and framework-apply to prepare the contract. Read the
+selected change and all context files. For authorized execution run from the
+trusted framework checkout with the selected planning root and change name:
+
+    uv run --frozen python -m unity_coder.delegated_apply apply --root <planning-root> --change <change>
+
+If blocked, unavailable, unsupported, or interrupted, stop and report the
+blocker. Never fall back to direct implementation, alternate agents or manual
+task completion. Keep the run identity and budget. Wait for human review.
+Only the Architect reconciles mapped tasks after verified accepted pass.
+"""
+
+
+class ApplyBlocked(ValueError):
+    """Operator-facing diagnostics with no target or provider data."""
+
+
+def _instruction(schema: str) -> str:
+    if schema == "superpowers":
+        return POLICY + """
+Preserve the Superpowers workflow. Read the brainstorm and planning inputs.
+Require test review, behavioral Red and test freeze before implementation.
+Check Green and Refactor evidence. Diagnose the root cause before repair.
+Review specification compliance first and code quality second. Record
+commands, exit codes, frozen tests, findings, resolutions and unmet criteria
+in verification.md before planning completion. Never invent results.
+"""
+    return POLICY
+
+
+def _path(root: Path, relative: str) -> Path:
+    path = confined_path(root, relative)
+    if path != root / relative:
+        raise ApplyBlocked("Redirected policy path")
+    return path
+
+
+def _target(root: Path) -> Path:
+    root = root.resolve(strict=True)
+    if (root == FRAMEWORK or (root / "src/unity_coder/core/contracts.py").is_file()
+            or not _path(root, "openspec/changes").is_dir()):
+        raise ApplyBlocked("Select an existing external OpenSpec project")
+    return root
+
+
+def _files(root: Path) -> dict[Path, bytes]:
+    """Plan both overrides before writing. Preserve unrelated project instructions."""
+    if json.loads((PACKAGE / "package.json").read_bytes())["version"] != "2.0.0":
+        raise ApplyBlocked("Restore pinned OpenSpec dependencies")
+    files = {}
+    for schema, source in SCHEMAS.items():
+        base = f"openspec/schemas/{schema}/"
+        for path in [source / "schema.yaml", *sorted((source / "templates").glob("*.md"))]:
+            dest = _path(root, base + path.relative_to(source).as_posix())
+            original = path.read_bytes()
+            text = original.decode().replace("\r\n", "\n")
+            if path.name == "schema.yaml":
+                header, marker, _ = text.partition("\napply:\n")
+                if not marker:
+                    raise ApplyBlocked("Unsupported schema")
+                text = header + "\napply:\n  requires: [tasks]\n  tracks: tasks.md\n  instruction: |\n"
+                text += "".join("    " + line + "\n" if line else "\n" for line in _instruction(schema).splitlines())
+            if dest.exists() and dest.read_text(encoding="utf-8") not in (
+                    text, original.decode().replace("\r\n", "\n")):
+                raise ApplyBlocked("Custom schema conflicts with target routing")
+            files[dest] = text.encode()
+    agents = _path(root, "AGENTS.md")
+    existing = agents.read_bytes() if agents.exists() else b""
+    if POLICY not in existing.decode().replace("\r\n", "\n"):
+        if b"## Delegated OpenSpec Apply" in existing:
+            raise ApplyBlocked("Review modified Apply policy")
+        existing += (b"\n\n" if existing else b"") + POLICY.encode()
+    files[agents] = existing
+    return files
+
+
+def configure(root: Path) -> None:
+    """Install project-local overrides without changing schema selection or generated skills."""
+    files = _files(_target(root))
+    for path, data in reversed(files.items()):
+        if not path.exists() or path.read_bytes() != data:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+
+
+def instructions(root: Path, change: str) -> dict[str, object]:
+    root = _target(root)
+    if "/" in portable_path(change) or change.startswith("-"):
+        raise ApplyBlocked("Expected one change name")
+    for path, data in _files(root).items():
+        if not path.is_file() or path.read_text(encoding="utf-8") != data.decode().replace("\r\n", "\n"):
+            raise ApplyBlocked("Missing or changed target policy")
+    proc = subprocess.run(
+        ["node", str(PACKAGE / "bin/openspec.js"), "instructions", "apply",
+         "--change", change, "--json"], cwd=root, check=True, capture_output=True,
+        timeout=45, env={**os.environ, "OPENSPEC_TELEMETRY": "0"})
+    raw = _object(json.loads(proc.stdout))
+    schema = raw.get("schemaName")
+    if (raw.get("changeName") != change or not isinstance(schema, str) or schema not in SCHEMAS
+            or str(raw.get("instruction")).strip() != _instruction(schema).strip()):
+        raise ApplyBlocked("OpenSpec returned a different change or policy")
+    if raw.get("state") != "ready":
+        raise ApplyBlocked("OpenSpec change is blocked or already complete")
+    context = discover_context(root, raw, sources={})
+    if not any(not task.done for task in context.tasks):
+        raise ApplyBlocked("No pending work")
+    return raw
+
+
+def installed_host() -> Host:
+    """Only the operator's environment can select an installed host."""
+    name = os.environ.get("FRAMEWORK_APPLY_HOST")
+    if not name:
+        raise ApplyBlocked("FRAMEWORK_APPLY_HOST is unset")
+    providers = list(entry_points(group="unity_coder.apply_hosts", name=name))
+    if len(providers) != 1:
+        raise ApplyBlocked("Expected one installed Apply host for FRAMEWORK_APPLY_HOST")
+    provider = providers[0]
+    return provider.load()
+
+
+def dispatch(root: Path, change: str, host: Host | None = None) -> dict[str, object]:
+    root = _target(root)
+    raw = instructions(root, change)
+    context = discover_context(root, raw, sources={})
+    with (host or installed_host())(root, raw) as (boundary, executor):
+        context.validate(root)
+        actual = boundary.context
+        if (boundary.planning_root.resolve() != root
+                or (context.schema, context.change, context.artifacts, context.tasks)
+                != (actual.schema, actual.change, actual.artifacts, actual.tasks)):
+            raise ApplyBlocked("Host planning identity differs")
+        pending = {task.task_ref for task in context.tasks if not task.done}
+        mapped = {link.task_ref for link in boundary.contract.task_links}
+        if not mapped or not mapped <= pending:
+            raise ApplyBlocked("Expected pending task mappings")
+        return invoke_local(boundary, executor)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="operation", required=True)
+    for name in ("configure", "apply"):
+        command = commands.add_parser(name)
+        command.add_argument("--root", type=Path, required=True)
+        if name == "apply":
+            command.add_argument("--change", required=True)
+    args = parser.parse_args(argv)
+    step = "target configuration"
+    try:
+        if args.operation == "configure":
+            configure(args.root)
+            return 0
+        step = "OpenSpec readiness or trusted host dispatch"
+        report = dispatch(args.root, args.change)
+        print(json.dumps(report, sort_keys=True))
+        result = report.get("result")
+        if isinstance(result, dict) and result.get("outcome") == "pass":
+            return 0
+        step = "pending review or incomplete execution (inspect run status)"
+    except ApplyBlocked as exc:
+        step = str(exc)
+    except Exception as exc:
+        step += f" ({type(exc).__name__})"
+    print(f"Apply blocked: {step}. No direct implementation. Check policy, "
+          "FRAMEWORK_APPLY_HOST and retained run evidence.", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

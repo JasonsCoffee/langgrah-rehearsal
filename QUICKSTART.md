@@ -155,6 +155,11 @@ The historical presentation rehearsal is archived in the separate Harness.
 
 ## 4. Feature workflow
 
+For configured targets, [delegated Apply](docs/delegated-apply.md) routes
+both spec-driven and superpowers changes through the trusted LangGraph
+host. Follow the target's routing policy before the generic task loop.
+If dispatch is blocked, stop without implementing tasks directly.
+
 Start with paired external Git worktrees for the target project and its
 Harness. Pin both revisions. Keep design, OpenSpec, orchestration and review
 records in the Harness. Deliver runtime assets, metadata and permanent tests

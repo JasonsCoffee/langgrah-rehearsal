@@ -59,7 +59,9 @@ The target team handles publication separately from graph completion.
 2. For a real feature, use the [Architect workflow](QUICKSTART.md#4-feature-workflow)
    to scope a new change in the target Harness. The trusted host supplies
    preflight, candidate materialization and authenticated review to
-   `unity_coder.cli.invoke_local`. The shell CLI exposes export and status only.
+   `unity_coder.cli.invoke_local`. The base CLI exposes export and status.
+   The [delegated Apply command](docs/delegated-apply.md) routes configured
+   targets through an installed host and stops on unavailable execution.
 3. For further rehearsals, choose an outstanding live check above and isolate
    it from accepted fixtures. For interrupted work, inspect [run status](QUICKSTART.md#5-progress-and-review)
    and reconcile effects and usage before resuming. The accepted demo is closed.

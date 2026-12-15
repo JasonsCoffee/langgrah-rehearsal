@@ -9,6 +9,16 @@ This maintained skill supplements the installed OpenSpec skills. Do not edit
 generated skills or introduce a custom schema. Planning authority stays with the
 Architect; the executor cannot update planning checkboxes.
 
+## Check target routing first
+
+For targets with the Delegated OpenSpec Apply section or a delegated schema,
+use the framework checkout's docs/delegated-apply.md procedure. This takes
+precedence over the generated Apply skill's direct implementation and
+checkbox loop. If either policy component is missing, the schema conflicts,
+the host is unavailable, or execution stops, report the reason and stop.
+Never substitute direct implementation, another agent or a diagnostic run.
+Only the Architect reconciles eligible tasks after accepted pass.
+
 ## Discover existing planning
 
 Use the project's pinned OpenSpec CLI. In this repository that is

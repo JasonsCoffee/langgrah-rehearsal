@@ -29,6 +29,7 @@ that adapter, not assumptions in the design.
 | [runtime-resilience.md](runtime-resilience.md) | Model output, context, feedback and owner-reconciliation amendments |
 | [antigravity-coder.md](antigravity-coder.md) | Subscription coder, authorization and remaining quota |
 | [codex-worker-backend.md](codex-worker-backend.md) | Optional session isolation, usage and authorization |
+| [delegated-apply.md](delegated-apply.md) | Target Apply routing, host binding and stop conditions |
 | [backend-consolidation.md](backend-consolidation.md) | Backend composition, evidence handling and migration |
 
 ## Reading order
