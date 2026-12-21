@@ -15,6 +15,10 @@ execution remains governed by the adopted specifications below.
 
 [Illustrated Word edition](superpowers/specs/Rehearsal-Framework-Design.docx)
 
+[Engineering requirements and acceptance criteria](engineering-requirements.md)
+cover the seven Section 4 problems and three cross-cutting gaps. These are
+approved criteria for future changes.
+
 ## Scope
 
 This is a **general frame for AI coding**, not a pipeline for one game. The core —
