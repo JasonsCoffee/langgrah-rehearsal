@@ -23,6 +23,9 @@ approved criteria for future changes.
 and acceptance scenarios for each subsystem. The [traceability matrix](requirements-traceability.md)
 maps them to all twelve decisions and 41 engineering criteria. Both documents are approved.
 
+[Implementation roadmap](implementation-roadmap.md) sequences all ten milestones,
+from source preservation through the end-to-end production rehearsal.
+
 ## Scope
 
 This is a **general frame for AI coding**, not a pipeline for one game. The core —
