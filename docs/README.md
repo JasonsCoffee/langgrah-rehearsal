@@ -13,6 +13,8 @@ specs themselves.
 records the twelve target decisions for multidisciplinary production. Current
 execution remains governed by the adopted specifications below.
 
+[Illustrated Word edition](superpowers/specs/Rehearsal-Framework-Design.docx)
+
 ## Scope
 
 This is a **general frame for AI coding**, not a pipeline for one game. The core —
