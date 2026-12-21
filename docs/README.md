@@ -7,6 +7,12 @@ Starting cold, or another agent taking over? Read `../HANDOFF.md` first — it g
 status, reading order, build order and the traps. This file is the index into the
 specs themselves.
 
+## Next-generation architecture
+
+[Rehearsal next-generation framework design](superpowers/specs/2026-12-21-rehearsal-next-generation-design.md)
+records the twelve target decisions for multidisciplinary production. Current
+execution remains governed by the adopted specifications below.
+
 ## Scope
 
 This is a **general frame for AI coding**, not a pipeline for one game. The core —
