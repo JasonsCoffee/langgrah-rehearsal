@@ -21,6 +21,15 @@ class DurableEffects:
     def write(self, name: str, record: dict) -> None:
         atomic_write(self.root,self.prefix+'/'+name+'.json',json.dumps(record,sort_keys=True).encode())
 
+    def repair_plan(self, name: str, refs: dict) -> None:
+        """Pin recipient references before starting any worker intent."""
+        identity = {"version": 1, "refs": refs}
+        prior = self.read(name)
+        if prior is None:
+            self.write(name, identity)
+        elif prior != identity:
+            raise ValueError("Repair inputs changed during replay")
+
     def call(self, name: str, identity: dict, invoke: Callable[[], dict]) -> dict:
         with file_guard(self.root,self.prefix+'/'+name+'.call.guard'):
             identity=json.loads(json.dumps(identity))

@@ -61,7 +61,8 @@ class CallbackTransport:
             if type(passed) is not bool:
                 raise ValueError("Missing compilation result")
             violations = tuple(Violation(_text(v.get("code")), str(v.get("file", "")),
-                                         str(v.get("symbol", "")), _text(v.get("message")))
+                                         str(v.get("symbol", "")), _text(v.get("message")),
+                                         v.get("line"), v.get("column"))
                                for item in result.get("violations", []) for v in [_object(item)])
             if passed and violations:
                 raise ValueError("Contradictory compilation result")

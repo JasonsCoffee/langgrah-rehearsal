@@ -131,6 +131,8 @@ class VerificationLadder:
         compilation = compile_evidence.compilation
         if compilation.operational_error:
             return self._operational(request, "compile", compilation.operational_error)
+        if not compilation.passed and not compilation.violations:
+            return self._operational(request, "compile", "Missing compiler diagnostics")
         if not compilation.passed or compilation.violations:
             return VerificationResult(request, "compile", "failed", participants, compilation.violations)
         try:

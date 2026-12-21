@@ -71,3 +71,35 @@ reconcile holds first and keep the earlier records. No in-place migration.
 For rollback stop dispatch, preserve private history including revocations,
 compare copies and use the compatible isolated checkout for inspection.
 Older readers cannot enforce new gates and must not resume protected work.
+
+## Repair evidence
+
+Version 1 records keep immutable originals under the private service directory.
+Each reference binds category, reproduction context, candidate and content hash.
+The service checkpoint indexes occurrences by issue ID and operation. Restore
+only exact compatible inputs. A four-field violation has unknown coordinates.
+Do not infer them. A historical review remains readable without creating new
+evidence or permission. A missing, damaged or unsupported required original
+blocks dispatch. Inspect a copy, reconcile usage and obtain fresh verification.
+Rollback to 7021ead is for isolated inspection. Retain evidence and revocations.
+
+## Review rollback
+
+A private review_bases entry records the source, unit and revision through
+a reference to a version 1 review-base original and its baseline plan.
+The snapshot binds the run, contract, operation and exact owned bytes,
+including absent files. Final and human repairs keep separate baselines.
+A mechanical refactor can change the Green snapshot independently.
+
+On regression, resume from the existing transaction and review-actions plan.
+Check the reviewed candidate, original decision and ordered integration
+receipts before continuing. The same operation IDs identify durable grants
+and completed effects. Keep history, counters and unknown usage holds.
+Restoration invalidates shared and dependent evidence. A changed candidate
+requires fresh verification and human review.
+
+Older checkpoints remain readable. If a required baseline is missing,
+corrupt or incompatible, stop and reconcile against preserved originals.
+The same applies to lost receipts, changed ownership, withdrawn authority
+and unrecognized commits. Preserve partial effects for inspection. Never
+infer a baseline from the latest mechanical snapshot or reset the checkout.

@@ -12,6 +12,13 @@ class Violation:
     file: str
     symbol: str
     message: str
+    line: int | None = None
+    column: int | None = None
+
+    def __post_init__(self) -> None:
+        for value in (self.line, self.column):
+            if value is not None and (type(value) is not int or value < 1):
+                raise ValueError("Invalid diagnostic coordinate")
 
 
 @dataclass(frozen=True)

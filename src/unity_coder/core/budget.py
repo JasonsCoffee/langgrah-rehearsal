@@ -16,6 +16,10 @@ def _amounts(input_tokens: int, output_tokens: int) -> None:
     if any(type(n) is not int or n < 0 for n in (input_tokens,output_tokens)):
         raise ValueError('Token amounts must be nonnegative integers')
 
+class ReviewCapacity(BudgetExhausted):
+    """A competing operation would consume mandatory review capacity."""
+
+
 class BudgetLedger:
     def __init__(self, root: Path, run_id: str, *, input_limit: int, output_limit: int,
                  max_cycles: int, max_added_units: int) -> None:
@@ -91,7 +95,32 @@ class BudgetLedger:
                         raise ValueError('Transitive lineage missing')
             cycles[key]=value;self._save(state)
 
-    def reserve(self,call_id: str,unit_id: str | None,input_tokens: int,output_tokens: int) -> None:
+    def protect_final(self, input_tokens: int, output_tokens: int, *, judge_calls: int) -> None:
+        """Pin total authorized Judge calls and the remaining final request envelope."""
+        if any(type(n) is not int or n < 1 for n in (input_tokens,output_tokens,judge_calls)):
+            raise ValueError("Positive final review limits required")
+        limits = dict(input=input_tokens, output=output_tokens, calls=judge_calls)
+        with file_guard(self.root,self.guard):
+            state = self._read()
+            if "final_capacity" in state:
+                if state["final_capacity"] != limits:
+                    raise ValueError("Final capacity cannot change on resume")
+                return
+            if state["calls"] or state.get("stopped"):
+                raise ValueError("Existing usage requires explicit capacity reconciliation")
+            if input_tokens > self.limits[0] or output_tokens > self.limits[1]:
+                raise ReviewCapacity(input_tokens,output_tokens)
+            state["final_capacity"] = limits
+            self._save(state)
+
+    def require_final(self, output_tokens: int) -> None:
+        with file_guard(self.root, self.guard):
+            policy = self._read().get("final_capacity")
+            if not policy or policy["output"] < output_tokens:
+                raise ValueError("Host must protect final Judge capacity before dispatch")
+
+    def reserve(self,call_id: str,unit_id: str | None,input_tokens: int,output_tokens: int,
+                *, role: str | None = None) -> None:
         _amounts(input_tokens,output_tokens)
         if not call_id:
             raise ValueError('Call identity required')
@@ -107,6 +136,11 @@ class BudgetLedger:
             elif not version or unit_id not in state['cycles'][str(version)]['lineages']:
                 raise ValueError('Unknown unit/cycle')
             value={'unit':unit_id,'version':version,'reserved':[input_tokens,output_tokens]}
+            policy = state.get("final_capacity")
+            if policy:
+                if role not in ("coder", "judge") or (unit_id is None and role != "judge"):
+                    raise ValueError("Protected ledger needs a valid role")
+                value["role"] = role
             if call_id in state['calls']:
                 prior=state['calls'][call_id]
                 if any(prior[k]!=v for k,v in value.items()):
@@ -115,6 +149,13 @@ class BudgetLedger:
             used=self._totals(state)
             if used[0]+input_tokens>self.limits[0] or used[1]+output_tokens>self.limits[1]:
                 raise BudgetExhausted(input_tokens,output_tokens)
+            if policy:
+                final = unit_id is None
+                judges = sum(c["role"] == "judge" for c in state["calls"].values())
+                if (judges + int(role == "judge") + int(not final) > policy["calls"]
+                        or (not final and (used[0]+input_tokens+policy["input"] > self.limits[0]
+                                          or used[1]+output_tokens+policy["output"] > self.limits[1]))):
+                    raise ReviewCapacity(input_tokens,output_tokens)
             state['calls'][call_id]=value;self._save(state)
 
     def reconcile(self,call_id: str,input_tokens: int,output_tokens: int) -> None:

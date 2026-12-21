@@ -1,0 +1,13 @@
+{
+  "diagnostic": {
+    "code": "E42",
+    "file": "Runtime/Script/Queue/DinerState.cs",
+    "symbol": "Move",
+    "message": "Expected \"next\".\n实际值为零",
+    "line": 1,
+    "column": 4
+  },
+  "assertion": "Expected 3, got 2",
+  "capture": "region=10,20,30,40",
+  "motion": "frames=2..8 at 30fps"
+}

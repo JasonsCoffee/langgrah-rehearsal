@@ -80,7 +80,8 @@ class ModelCalls:
                 gate.require(req, operation_id=call_id, identity=binding, replay=prior is not None)
             if prior is None:
                 self.client.before_dispatch()
-            self.budget.reserve(call_id, unit_id, self.client.reserve_input(prompt), max_output_tokens)
+            self.budget.reserve(call_id, unit_id, self.client.reserve_input(prompt), max_output_tokens,
+                                role=config.role)
             if prior:
                 if 'reply' not in prior:
                     failure = prior.get('failure',{})

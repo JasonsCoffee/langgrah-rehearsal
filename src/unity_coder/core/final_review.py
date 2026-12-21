@@ -22,15 +22,18 @@ def validate_verdict(value: object, tasks: set[str], implementers: set[str]) -> 
     findings = verdict["findings"]
     if not isinstance(findings, list):
         raise ValueError("Expected final review findings")
-    seen = set()
     for raw in findings:
         finding = _object(raw)
-        if set(finding) != {"unit_id", "defect_class", "reason"}:
+        optional = {"disposition", "severity", "evidence"}
+        if set(finding) - optional != {"unit_id", "defect_class", "reason"}:
             raise ValueError("Unexpected review finding fields")
         unit = _text(finding["unit_id"])
-        if unit not in implementers or unit in seen:
-            raise ValueError("Unknown or duplicate implementation unit")
-        seen.add(unit)
+        if unit not in implementers:
+            raise ValueError("Unknown implementation unit")
+        if finding.get("disposition","blocking") not in ("blocking","advisory"):
+            raise ValueError("Unknown finding disposition")
+        for key in optional & finding.keys():
+            _text(finding[key])
         if finding["defect_class"] not in ("implementation", "contract"):
             raise ValueError("Invalid review defect class")
         _text(finding["reason"])

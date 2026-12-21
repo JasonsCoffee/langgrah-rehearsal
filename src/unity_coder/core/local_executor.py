@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Protocol
 
 from .authority import Authority, Denied, Request
-from .budget import BudgetLedger, BudgetExhausted
+from .budget import BudgetLedger, BudgetExhausted, ReviewCapacity
 from .ai_models import ModelError
 from .governor import BudgetGovernor
 from .completion import CandidateCompletion
@@ -24,8 +24,10 @@ from .final_review import read_final, validate_review
 from .integration import invalidate_dependents
 from .executor import StepResult
 from .loop_control import Attempt, Observation, RetryPolicy, RetryState
-from .ownership import confined_path
+from .ownership import confined_path, portable_path
+from .repair_evidence import Archive, PreparationFeedback, identity, project, record
 from .review import ReviewGate, ReviewPackage
+from .review_policy import Question, plan as review_plan, followup, triage, escalation
 from .storage import atomic_write, file_guard
 from .tdd import BehaviorEvidence, TDDCoordinator, UnitTDD, validate_behavior
 from .verification import VerificationRequest, VerificationResult
@@ -76,11 +78,16 @@ class LocalExecutionServices:
                  preflight: Callable[[], None], authority: Authority | None = None,
                  test_config_paths: tuple[str, ...] = (),
                  max_attempts: int = 3,
+                 repair_materials: Callable[[str, str, object], tuple[dict, ...]] | None = None,
+                 repair_access: Callable[[str], set[str]] | None = None,
+                 review_routes: Mapping[str, tuple[str, str]] | None = None,
                  review_package: Callable[[VerificationRequest], ReviewPackage] | None = None) -> None:
         self.manager, self.integration, self.budget = manager, integration, budget
         self.workers, self.verifier, self.review, self.preflight = workers, verify, review, preflight
         self.contract, self.root = manager.contract, budget.root
         self.authority = authority
+        self.repair_materials, self.repair_access = repair_materials, repair_access
+        self.review_routes = dict(review_routes or {})
         if authority:
             if (authority.revision != self.contract.sha256 or authority.run != manager.run_id
                     or authority.root.resolve() != self.root.resolve()):
@@ -99,6 +106,7 @@ class LocalExecutionServices:
             raise ValueError("Local service resource identity mismatch")
         self.tdd = TDDCoordinator(self.contract, integration.path, manager.rules,
                                   test_config_paths=test_config_paths, protected_paths=manager.frozen_paths)
+        self.archive = Archive(self.root, self.prefix + "/originals")
         self.retry = RetryPolicy(max_attempts=max_attempts)
         self.state: dict = {"group":[], "patches":{}, "snapshots":{}, "verification":None, "feedback":"",
                             "preparation_feedback":{}}
@@ -283,6 +291,8 @@ class LocalExecutionServices:
 
     def step(self, stage: str, operation_id: str) -> StepResult:
         self.preflight()
+        if self.authority and getattr(self.workers, "judge_calls", None) is not None:
+            self.budget.require_final(self.workers.token_budgets.final_review)
         self.manager._assert_handle(self.integration,"integration")
         if git(self.integration.path,"status","--porcelain"):
             raise ValueError("Dirty integration candidate requires reconciliation")
@@ -300,6 +310,8 @@ class LocalExecutionServices:
         except ExecutionCancelled:
             report = self._end("cancelled","Explicit cancellation; active workers reconciled",
                                (self.state["evidence_ref"],) if self.state.get("evidence_ref") else ())
+        except ReviewCapacity:
+            report = self._end("operational", "Insufficient capacity for mandatory independent review", ())
         except BudgetExhausted as exc:
             # ThreadPoolExecutor's context has joined all coding callbacks before
             # this catch; already admitted candidates remain journaled for the governor.
@@ -329,18 +341,100 @@ class LocalExecutionServices:
         self.effects.write('transaction',dict(transaction,complete=True))
         return report
 
+    def _finding(self, operation: str, gate: str, candidate: str, classes: dict[str, str],
+                 observed: object, reproduce: str, recheck: str, *, excerpt: str = "",
+                 disposition: str = "blocking", severity: str = "error") -> dict:
+        units = [self.tdd.units[uid] for uid in sorted(classes)]
+        original = self.archive.put(candidate, gate, observed, reproduce)
+        extra = self.repair_materials(candidate, gate, observed) if self.repair_materials else ()
+        item = record(self.state.setdefault("finding_history", []), run=self.manager.run_id,
+                      contract=self.contract.sha256, operation=operation, candidate=candidate,
+                      gate=gate, classes=classes, observed=observed, evidence=[original, *extra],
+                      expected=" | ".join(u.instructions for u in units),
+                      requirement=" | ".join(sorted({u.spec_ref for u in units})),
+                      scope={u.id: u.owns for u in units}, reproduce=reproduce, recheck=recheck,
+                      excerpt=excerpt, disposition=disposition, severity=severity)
+        ref = self.archive.put(candidate, "finding", item, reproduce)
+        ref.update(candidate=candidate, occurrence=item["occurrence"])
+        if disposition == "blocking":
+            pending = self.state.setdefault("repairs", {})
+            for uid in classes:
+                refs = pending.setdefault(uid, [])
+                if ref not in refs:
+                    refs.append(ref)
+        return item
+
+    def _diagnostics(self, evidence: VerificationResult, operation: str, classes: dict[str, str]) -> None:
+        request = evidence.request
+        candidate = request.candidate_revision
+        for uid in classes:
+            self.state.setdefault("repairs", {}).pop(uid, None)
+        reproduce = json.dumps(asdict(request), sort_keys=True)
+        for violation in evidence.violations:
+            excerpt = ""
+            if violation.file:
+                path = portable_path(violation.file)
+                if evidence.gate == "compile":
+                    # The integrated checkout may already have been restored.
+                    source = git(self.integration.path, "show", candidate + ":" + path).decode()
+                    lines = source.splitlines()
+                    if violation.line and violation.line > len(lines):
+                        raise ValueError("Diagnostic outside verified source")
+                    center = (violation.line or 1) - 1
+                    excerpt = "\n".join(lines[max(0, center-1):center+2])
+            self._finding(operation, evidence.gate, candidate, classes, asdict(violation),
+                          reproduce, "recompile" if evidence.gate == "compile" else "repeat " + evidence.gate,
+                          excerpt=excerpt)
+        if evidence.failed_tests:
+            messages = list(evidence.test_result.messages) if evidence.test_result else []
+            by_test = {test: [] for test in evidence.failed_tests}
+            for message in messages:
+                matches = [name for name in by_test if message.startswith(name + ": ")]
+                if len(matches) == 1:
+                    by_test[matches[0]].append(message)
+                elif len(by_test) == 1:
+                    by_test[evidence.failed_tests[0]].append(message)
+                else:
+                    raise ValueError("Ambiguous assertion needs independent attribution")
+            for test in evidence.failed_tests:
+                owners = {uid for link in self.contract.test_links if link.test_id == test
+                          for uid in link.implementing_units}
+                affected = {u:c for u,c in classes.items() if u in owners} or classes
+                self._finding(operation, evidence.gate, candidate, affected,
+                              dict(test=test, messages=by_test[test]), reproduce, "rerun " + test)
+
+    def _feedback(self, plan: dict, uid: str) -> str:
+        refs = plan.get("repairs", {}).get(uid, [])
+        if plan["stage"] == "test_authoring":
+            feedback = plan.get("preparation_feedback", {}).get(uid, "")
+        else:
+            feedback = plan.get("feedback", "")
+        if not refs:
+            if feedback and plan["stage"] != "test_authoring":
+                raise ValueError("Legacy repair requires fresh verification")
+            return feedback
+        findings = project(self.archive, refs, uid, self.contract.sha256,
+                           self.repair_access(uid) if self.repair_access else set())
+        if plan["stage"] == "test_authoring":
+            return PreparationFeedback(feedback, findings)
+        return json.dumps({"findings":findings}, sort_keys=True)
+
     def _code(self, group: tuple[str,...], stage: str, operation: str) -> None:
         if not group:
             raise ValueError("No schedulable coding units")
+        repairs = {u:self.state.get("repairs", {}).get(u, []) for u in group}
+        self.effects.repair_plan("repair-"+operation, repairs)
         plan=self.effects.read('code-'+operation)
         if plan is None:
-            plan={'base':git(self.integration.path,"rev-parse","HEAD").decode().strip(),
+            plan={'repairs':repairs,'base':git(self.integration.path,"rev-parse","HEAD").decode().strip(),
                   'group':list(group),'stage':stage,'context':self._context(),'feedback':self.state['feedback'],
                   'preparation_feedback':dict(self.state.get('preparation_feedback',{})),
                   'snapshots':{u:{p:confined_path(self.integration.path,p).read_bytes().hex()
                                  if confined_path(self.integration.path,p).is_file() else None
                                  for p in self.tdd.units[u].owns} for u in group}}
             self.effects.write('code-'+operation,plan)
+        if plan.get("repairs", repairs) != repairs or ("repairs" not in plan and any(repairs.values())):
+            raise ValueError("Stale repair plan")
         if plan['group']!=list(group) or plan['stage']!=stage:raise ValueError('Coding plan changed')
         # A reconciled parallel stop can leave a peer already admitted. Keep
         # its patch for full verification without repeating the worker or TDD transition.
@@ -380,8 +474,7 @@ class LocalExecutionServices:
                                        operation_id=operation+"-"+unit_id, identity=base,
                                        consume=True, durable=True)
             def invoke() -> dict:
-                feedback = (plan.get('preparation_feedback',{}).get(unit_id,'')
-                            if stage=='test_authoring' else plan['feedback'])
+                feedback = self._feedback(plan, unit_id)
                 patch=self.workers.code(unit,stage,context,feedback,operation+'-'+unit_id)
                 return {'files':{p:v.hex() for p,v in patch.files.items()},'reason':patch.reason}
             saved=self.effects.call('worker-'+operation+'-'+unit_id,{'stage':stage,'unit':unit_id,'base':base},invoke)
@@ -507,45 +600,212 @@ class LocalExecutionServices:
         gate.require(Request("judge", unit, "review", kind, reviewer.model),
                      operation_id=operation+"-"+unit, identity=identity, consume=True, durable=True)
 
+    def adjudicate(self, evidence: VerificationResult, uid: str, topic: str,
+                   reason: str, *, second: CodingWorkers | None = None,
+                   session: str = "") -> str:
+        """Trusted host entry. A dispute never directly changes classification or scope."""
+        route = escalation(topic)
+        req = evidence.request
+        if (not reason.strip() or uid not in self.tdd.units or not self.authority
+                or identity(self.state.get("verification")) != identity(asdict(evidence))
+                or req.candidate_revision != git(self.integration.path,"rev-parse","HEAD").decode().strip()):
+            raise Denied("Dispute needs current original evidence")
+        key = "dispute-" + identity([req.request_id, uid, topic])
+        original = confined_path(self.root, self.state["evidence_ref"]).read_bytes()
+        if identity(json.loads(original)) != identity(asdict(evidence)):
+            raise Denied("Dispute evidence changed")
+        audit = dict(topic=topic, route=route, reason=reason, unit=uid,
+                     candidate=req.candidate_revision, evidence=sha256(original).hexdigest())
+        if second is None:
+            self.effects.repair_plan(key+"-referral", audit)
+            return route
+        reviewer = self.authority.reviewer
+        calls = getattr(second, "judge_calls", None)
+        if (not reviewer or not session.strip() or session == reviewer.session
+                or session in reviewer.contributor_sessions or calls is None
+                or calls is getattr(self.workers, "judge_calls", None)
+                or calls.authority is not self.authority or calls.budget is not self.budget
+                or calls.client.config.model != reviewer.model or calls.client.config.role != "judge"):
+            raise Denied("Unverified second review session")
+        self._check_cancel()
+        self.budget.require_final(self.workers.token_budgets.final_review)
+        review_plan([Question(uid, req.candidate_revision, "dispute", reviewer.actor,
+                              "material", second=True, reason=reason)])
+        audit["session"] = identity(session)
+        self.effects.repair_plan(key+"-route", audit)
+        self._authorize_review("second", uid, key, identity(audit))
+        self.effects.call(key, audit, lambda: dict(zip(("classification","reason"),
+            second.judge(self.tdd.units[uid], evidence, self._context(), key))))
+        return route
+
+    def _judgments(self, related: tuple[str, ...], evidence: VerificationResult,
+                   operation: str) -> dict[str, tuple[str, str]]:
+        grouped = getattr(self.workers, "judge_group", None)
+        questions = []
+        for uid in related:
+            # A shared access label is a host assertion. Never infer it from overlapping paths.
+            access, risk = self.review_routes.get(uid, (uid if self.authority else "local", "normal"))
+            questions.append(Question(uid, evidence.request.candidate_revision, evidence.gate,
+                                      access if callable(grouped) else uid, risk))
+        groups = review_plan(questions)
+        self.effects.repair_plan("questions-"+operation, {
+            "verification":identity(asdict(evidence)),
+            "questions":[asdict(q) for q in questions], "groups":[list(g) for g in groups]})
+        decisions = {}
+        for group in groups:
+            self._check_cancel()
+            for uid in group:
+                self._authorize_review("defect", uid, operation, evidence.request.candidate_revision)
+            units = tuple(self.tdd.units[uid] for uid in group)
+            if len(group) == 1:
+                uid = group[0]
+                result = self.effects.call("judge-"+operation+"-"+uid,
+                    {"request":asdict(evidence.request),"unit":uid},
+                    lambda:dict(zip(("classification","reason"),
+                                    self.workers.judge(units[0],evidence,self._context(),operation+"-judge-"+uid))))
+                decisions[uid] = (result["classification"], result["reason"])
+                continue
+            name = operation+"-group-"+sha256(json.dumps(group).encode()).hexdigest()
+            result = self.effects.call(name, {"request":asdict(evidence.request),"units":group},
+                                       lambda:grouped(units,evidence,self._context(),name))
+            if set(result) != set(group):
+                raise ModelError("Incomplete grouped review")
+            decisions.update(result)
+        return decisions
+
     def _failed(self, evidence: VerificationResult, stage: str, operation: str) -> StepResult:
         if evidence.status == "operational":
             return self._end("operational","Verification unavailable",(self.state["evidence_ref"],))
         related = evidence.related_units or tuple(self.state["group"])
+        judgments = self._judgments(related, evidence, operation)
         defects = []
         for unit_id in related:
             self._check_cancel()
             unit = self.tdd.units[unit_id]
-            self._authorize_review("defect", unit_id, operation, evidence.request.candidate_revision)
-            judgment=self.effects.call('judge-'+operation+'-'+unit_id,{'request':asdict(evidence.request),'unit':unit_id},
-                lambda:dict(zip(('classification','reason'),self.workers.judge(unit,evidence,self._context(),operation+'-judge-'+unit_id))))
-            classification, reason = judgment['classification'],judgment['reason']
-            failures = evidence.failed_tests or tuple(v.code + ":" + v.file + ":" + v.symbol for v in evidence.violations)
+            classification, reason = judgments[unit_id]
+            failures = evidence.failed_tests or tuple(identity(asdict(v)) for v in evidence.violations)
             observation = Observation(evidence.gate,failures, evidence.request.test_selection,
                 self.contract.environment_ref.sha256,self.contract.sha256,self.integration.base_revision)
             action = self.retry.evaluate(unit_id,observation,judge_class=classification,stage=stage)
             if action.kind.startswith("restore"):
                 changes = {p:bytes.fromhex(v) if v is not None else None for p,v in self.state["snapshots"][unit_id].items()}
-                base = git(self.integration.path,"rev-parse","HEAD").decode().strip()
-                prior = self.effects.read('apply-'+operation+'-restore-'+unit_id)
-                if prior:
-                    base = prior['identity']['base']
-                if self.authority:
-                    self.authority.require(Request("engine", unit_id, "integrate", "restore", self.integration.branch),
-                                           operation_id=operation+"-restore-"+unit_id,
-                                           identity=base, consume=True, durable=True)
-                self.effects.apply(operation+'-restore-'+unit_id,WorkspaceCandidate(unit_id,self.contract.sha256,base,{},changes))
+                self._restore_unit(operation, unit_id, changes)
             defect_class = "contract" if action.defect_class == "contract" or action.kind == "review" else "implementation"
             defects.append(DossierUnit(unit_id,defect_class,unit.spec_ref,evidence.gate,(self.state["evidence_ref"],),
                 reason,self.retry.state(unit_id).failed_attempts,tuple(a.trend or "incomparable" for a in self.retry.state(unit_id).history)))
+        self._diagnostics(evidence, operation, {d.id:d.defect_class for d in defects})
         if any(defect.defect_class == "contract" for defect in defects):
             return self._contract_rework(tuple(defects),"Bounded unit repair requires contract revision")
-        self.state["feedback"] = json.dumps({"gate":evidence.gate,"failed":list(evidence.failed_tests)})
+        self.state["feedback"] = ""
         implementers = {u.id:True for u in self.tdd.units.values() if u.role == "impl"}
         unaffected = invalidate_dependents(self.contract,tuple(related),implementers)
         self.state["group"] = sorted(set(implementers) - set(unaffected))
         for unit_id in self.state["group"]:
             self.tdd._states[unit_id] = replace(self.tdd.state(unit_id),stage="green_coding")
         return StepResult("code",self._statuses())
+
+    def _restore_unit(self, operation: str, uid: str, changes: dict[str, bytes | None]) -> str:
+        name = operation + "-restore-" + uid
+        prior = self.effects.read("apply-" + name)
+        base = (prior["identity"]["base"] if prior else
+                git(self.integration.path, "rev-parse", "HEAD").decode().strip())
+        self._check_cancel()
+        if self.authority:
+            self.authority.require(Request("engine", uid, "integrate", "restore", self.integration.branch),
+                                   operation_id=name, identity=base, consume=True, durable=True)
+        return self.effects.apply(name, WorkspaceCandidate(uid, self.contract.sha256, base, {}, changes))
+
+    def _review_actions(self, operation: str, source: str, candidate: str,
+                        actions: dict[str, str], decision: dict) -> None:
+        """Validate the whole restore set before consuming the first integration grant."""
+        restores = {uid: self._review_files(source, uid, candidate)
+                    for uid, kind in sorted(actions.items()) if kind.startswith("restore")}
+        root = self.integration.path
+        head = git(root, "rev-parse", "HEAD").decode().strip()
+        if not restores:
+            if head != candidate or self.effects.read("review-actions-" + operation) is not None:
+                raise ValueError("Candidate changed during review")
+            return
+        self.effects.repair_plan("review-actions-" + operation, {
+            "source": source, "candidate": candidate, "decision": identity(decision),
+            "actions": actions, "authorized": self.authority is not None,
+            "bases": {u: self.state["review_bases"][source][u] for u in restores}})
+        self._check_restore_chain(operation, candidate, head, tuple(restores))
+        for uid, files in restores.items():
+            self._restore_unit(operation, uid, files)
+        for files in restores.values():
+            for path, original in files.items():
+                target = confined_path(root, path)
+                if (target.read_bytes() if target.exists() else None) != original:
+                    raise ValueError("Restored review bytes differ from baseline")
+        self.tdd.assert_frozen()
+        active = {u: True for u, unit in self.tdd.units.items() if unit.role == "impl"}
+        retained = invalidate_dependents(self.contract, tuple(restores), active)
+        for uid in active.keys() - retained.keys():
+            self.tdd._states[uid] = replace(self.tdd.state(uid), stage="green_coding",
+                                            green_snapshot=None, accepted_snapshot=None, refactor_reason="")
+            self.tdd._green_files.pop(uid, None)
+            self.state["patches"].pop(uid, None)
+        self.state["verification"] = None
+        self.state.pop("final_review_ref", None)
+
+    def _check_restore_chain(self, operation: str, candidate: str, head: str,
+                             units: tuple[str, ...]) -> None:
+        # Only a contiguous prefix of this exact plan may precede a resumed write.
+        expected = candidate
+        pending = False
+        for uid in units:
+            name = "apply-" + operation + "-restore-" + uid
+            receipt = self.effects.read(name)
+            if receipt is None:
+                pending = True
+                continue
+            if pending or receipt["before"] != expected or receipt["identity"]["base"] != expected:
+                raise ValueError("Unexpected review restoration base")
+            expected = self.effects.resolve_apply(name, receipt, head)
+            pending = not receipt.get("after")
+        if expected != head:
+            raise ValueError("Review candidate drift requires reconciliation")
+
+    def _pin_review(self, source: str, operation: str, units: tuple[str, ...]) -> None:
+        """Keep review repair inputs separate from later mechanical snapshots."""
+        root = self.integration.path
+        revision = git(root, "rev-parse", "HEAD").decode().strip()
+        bases = self.state.setdefault("review_bases", {}).setdefault(source, {})
+        for uid in units:
+            files = {}
+            for path in self.tdd.units[uid].owns:
+                target = confined_path(root, path)
+                files[path] = target.read_bytes().hex() if target.is_file() else None
+            snapshot = dict(run=self.manager.run_id, contract=self.contract.sha256,
+                            unit=uid, source=source, operation=operation, files=files)
+            ref = self.archive.put(revision, "review-base", snapshot, operation)
+            bases[uid] = dict(revision=revision, ref=ref)
+        self.effects.repair_plan("baseline-" + operation, {u: bases[u] for u in units})
+
+    def _review_files(self, source: str, uid: str, candidate: str) -> dict[str, bytes | None]:
+        entry = self.state.get("review_bases", {}).get(source, {}).get(uid)
+        if not isinstance(entry, dict) or not isinstance(entry.get("ref"), dict):
+            raise ValueError("Missing review baseline. Reconcile before repair")
+        revision, ref = entry.get("revision"), entry["ref"]
+        operation = ref.get("reproduce")
+        if not revision or not operation or ref.get("category") != "review-base":
+            raise ValueError("Invalid review baseline")
+        plan = self.effects.read("baseline-" + operation)
+        if not plan or plan.get("version") != 1 or plan["refs"].get(uid) != entry:
+            raise ValueError("Review baseline changed")
+        snapshot, = self.archive.resolve(revision, [ref])
+        files = snapshot["files"]
+        unit = self.tdd.units[uid]
+        if (snapshot != dict(run=self.manager.run_id, contract=self.contract.sha256,
+                             unit=uid, source=source, operation=operation, files=files)
+                or unit.role != "impl" or set(files) != set(unit.owns)
+                or any(self.contract.owner_of(path) != uid for path in files)):
+            raise ValueError("Review baseline has incompatible ownership or identity")
+        git(self.integration.path, "merge-base", "--is-ancestor", revision, candidate)
+        changes = {p: bytes.fromhex(v) if v is not None else None for p, v in files.items()}
+        self.tdd.validate_patch(uid, changes)
+        return changes
 
     def _final_review(self, evidence: VerificationResult, operation: str) -> StepResult | None:
         request = evidence.request
@@ -559,9 +819,21 @@ class LocalExecutionServices:
         tests = confined_path(self.root, self.state["evidence_ref"]).read_bytes()
         identity = {"request": asdict(request), "tests_sha256": sha256(tests).hexdigest(),
                     "tasks": [asdict(t) for t in self.contract.task_links]}
+        prior = self.state.get("open_final", [])
+        focus = followup((f["unit_id"] + ": " + f["reason"] for f in prior),
+                          self.state["group"] if prior else (),
+                          (u for u in self.tdd.units if self.retry.state(u).regressions),
+                          self.state.get("blocked_checks", ()))
+        targeted = getattr(self.workers, "followup_review", None)
+        if focus:
+            identity["focus"] = list(focus)
         name = "final-review-" + operation
         self._authorize_review("final", "*", operation, json.dumps(identity, sort_keys=True))
-        record = self.effects.call(name, identity, lambda: reviewer(evidence, self._context(), name))
+        def invoke() -> dict:
+            if focus and callable(targeted):
+                return targeted(evidence, self._context(), name, focus)
+            return reviewer(evidence, self._context(), name)
+        record = self.effects.call(name, identity, invoke)
         self._check_cancel()
         implementers = {u.id for u in self.tdd.units.values() if u.role == "impl"}
         try:
@@ -569,59 +841,102 @@ class LocalExecutionServices:
                             reviewer=self.authority.reviewer if self.authority else None)
         except (ValueError, TypeError):
             raise ModelError("Invalid final review receipt") from None
-        raw = json.dumps({"identity": identity, "result": record}, sort_keys=True).encode()
+        verdict = record["verdict"]
+        resolved = self.state.setdefault("resolved_final", [])
+        findings, notes, duplicates = triage(verdict["findings"], resolved)
+        for old in prior:
+            if old not in findings and old not in resolved:
+                resolved.append(old)
+        self.state["open_final"] = findings
+        # Keep the raw Judge receipt intact. Existing Verify consumes blockers only.
+        report = {"identity": identity, "result": dict(record, verdict=dict(verdict, findings=findings))}
+        if notes or duplicates:
+            report.update(original=record, advisory=notes, duplicates=duplicates)
+        raw = json.dumps(report, sort_keys=True).encode()
         ref = self.prefix + "/evidence/final-review-" + sha256(raw).hexdigest() + ".json"
         atomic_write(self.root, ref, raw)
         self.state["final_review_ref"] = ref
-        findings = record["verdict"]["findings"]
+        for note in notes:
+            self._finding(operation, "final", request.candidate_revision,
+                          {note["unit_id"]:note["defect_class"]}, note["reason"], ref,
+                          "optional", disposition="advisory", severity=note.get("severity","info"))
         if not findings:
             return None
         defects = []
-        for finding in findings:
-            uid = finding["unit_id"]
+        actions = {}
+        for uid in sorted({f["unit_id"] for f in findings}):
             unit = self.tdd.units[uid]
-            reason = finding["reason"]
-            action = self.retry.evaluate(uid, Observation("tests", ("final-review:" + reason,),
+            issues = [f for f in findings if f["unit_id"] == uid]
+            ids = []
+            for finding in issues:
+                item = self._finding(operation, "final", request.candidate_revision,
+                                     {uid:finding["defect_class"]}, finding, ref,
+                                     "repeat full suite and final review", severity=finding.get("severity","error"))
+                ids.append(item["id"])
+            reason = "; ".join(f["reason"] for f in issues)
+            classification = "contract" if any(f["defect_class"]=="contract" for f in issues) else "implementation"
+            action = self.retry.evaluate(uid, Observation("tests", tuple(ids),
                 request.test_selection, request.environment_sha256, request.contract_sha256,
-                self.integration.base_revision), judge_class=finding["defect_class"], stage="final_review")
+                self.integration.base_revision), judge_class=classification, stage="final_review")
+            actions[uid] = action.kind
             if action.defect_class == "contract":
                 defects.append(DossierUnit(uid, "contract", unit.spec_ref, "tests",
                     (self.state["evidence_ref"], ref), reason, self.retry.state(uid).failed_attempts,
                     ("final_review",)))
+        self._review_actions(operation, "final_review", request.candidate_revision, actions, record)
         if defects:
             return self._contract_rework(tuple(defects), "Final code review requires contract revision")
-        changed = tuple(finding["unit_id"] for finding in findings)
+        changed = tuple(dict.fromkeys(finding["unit_id"] for finding in findings))
         unaffected = invalidate_dependents(self.contract, changed, dict.fromkeys(implementers, True))
         group = sorted(implementers - set(unaffected))
+        self._pin_review("final_review", operation, tuple(group))
         for uid in group:
             self.tdd._states[uid] = replace(self.tdd.state(uid), stage="green_coding")
-        self.state.update(group=group, feedback=json.dumps({"final_review": findings}))
+        self.state.update(group=group, feedback="")
         return StepResult("code", self._statuses())
 
     def _step(self, stage: str, operation: str) -> StepResult:
+        if stage == "final_verify":
+            plan = self.effects.read("review-actions-" + operation)
+            if plan is not None:
+                # A partial restore cannot supply inputs for a replacement Judge call.
+                proof = self.effects.read("verify-" + operation)
+                verdict = self.effects.read("final-review-" + operation)
+                if (not proof or "result" not in proof or not verdict or "result" not in verdict
+                        or identity(verdict["result"]) != plan["refs"]["decision"]):
+                    raise ValueError("Review restoration requires original receipts")
         if stage in ("repair","rework"):
             record = self.review.state()
             expected = "implementation" if stage == "repair" else "contract"
             evidence = _verification(self.state["verification"])
-            if record.get("decision") != expected or record.get("request") != json.loads(json.dumps(asdict(evidence.request))):
+            self.review.check_scope(record)
+            if (not record.get("reviewer") or record.get("decision") != expected
+                    or record.get("request") != json.loads(json.dumps(asdict(evidence.request)))):
                 raise ValueError("Review resume identity changed")
             findings = tuple(record.get("findings",()))
             if not findings:
                 raise ValueError("Review repair requires findings")
             group = tuple(u.id for u in self.tdd.units.values() if u.role == "impl")
             defects = []
+            actions = {}
+            for reason in findings:
+                self._finding(operation, "human", evidence.request.candidate_revision,
+                              dict.fromkeys(group, expected), reason, self.review.path, "repeat human review")
             for unit_id in group:
                 unit = self.tdd.units[unit_id]
                 action = self.retry.evaluate(unit_id,Observation("tests",tuple("human:" + f for f in findings),
                     evidence.request.test_selection,self.contract.environment_ref.sha256,self.contract.sha256,
                     self.integration.base_revision),judge_class="contract" if stage == "rework" else "implementation",stage="human_repair")
+                actions[unit_id] = action.kind
                 if stage == "rework" or action.defect_class == "contract":
                     defects.append(DossierUnit(unit_id,"contract",unit.spec_ref,"tests",(self.review.path,),
                         "; ".join(findings),self.retry.state(unit_id).failed_attempts,("human_review",)))
                 self.tdd._states[unit_id] = replace(self.tdd.state(unit_id),stage="green_coding")
+            self._review_actions(operation, "human_repair", evidence.request.candidate_revision, actions, record)
             if defects:
                 return self._contract_rework(tuple(defects),"Human findings require contract revision")
-            self.state.update(group=list(group),feedback="Human implementation findings: " + "; ".join(findings))
+            self._pin_review("human_repair", operation, group)
+            self.state.update(group=list(group),feedback="")
             return StepResult("code",self._statuses())
         if stage == "prepare":
             for unit in self.tdd.units.values():
@@ -648,6 +963,8 @@ class LocalExecutionServices:
                     atomic_write(self.root,ref,json.dumps({"unit_id":unit.id,"contract_sha256":self.contract.sha256,
                                                            "reason":str(exc),"stage":"test_preparation"}).encode())
                     self.state.setdefault('preparation_feedback',{})[unit.id] = str(exc)
+                    self._finding(operation, "preparation", git(self.integration.path,"rev-parse","HEAD").decode().strip(),
+                                  {unit.id:"implementation"}, str(exc), ref, "repeat independent test review")
                     try:
                         self.tdd.record_preparation_failure(unit.id)
                     except ValueError:
@@ -659,6 +976,7 @@ class LocalExecutionServices:
                             "Independent test preparation allowance exhausted")
                     return StepResult("prepare",self._statuses())
                 self.tdd.approve_tests(unit.id,explanation)
+                self.state.get("repairs", {}).pop(unit.id, None)
                 self.state.setdefault('preparation_feedback',{}).pop(unit.id,None)
             self.state["patches"] = {}
             return StepResult("red",self._statuses())
@@ -672,6 +990,9 @@ class LocalExecutionServices:
                 defects = []
                 for author in sorted(authors):
                     self.state.setdefault('preparation_feedback',{})[author] = self.state['feedback']
+                    self._finding(operation, "setup", evidence.request.candidate_revision,
+                                  {author:"implementation"}, self.state["feedback"],
+                                  self.state["evidence_ref"], "repeat baseline")
                     try:
                         self.tdd.record_preparation_failure(author)
                     except ValueError:
@@ -727,6 +1048,8 @@ class LocalExecutionServices:
             validate_behavior(behavior,evidence.request.test_selection)
             if stage == "verify":
                 self.tdd.record_group_green(tuple(self.state["group"]),behavior)
+                for uid in self.state["group"]:
+                    self.state.get("repairs", {}).pop(uid, None)
                 for unit_id in self.state["group"]:
                     self.retry.evaluate(unit_id,Observation("tests",(),evidence.request.test_selection,
                         self.contract.environment_ref.sha256,self.contract.sha256,self.integration.base_revision),passed=True)

@@ -266,3 +266,57 @@ branch. Use restore only for explicit restoration. The write permission still
 names the private base and path. Reserve new authority for a changed base.
 Trusted offline callbacks with no model clients remain available for tests.
 An installed host cannot use that exception.
+
+### Repair evidence
+
+Use the original evidence and current contract to reproduce each failure.
+The service stores a private occurrence per issue and projects owned scopes
+into each Coder request. A compile finding retains the location when supplied,
+an excerpt from the failing revision and instructions to recompile. The Judge
+classification is separate. Preparation feedback goes to the test author.
+Frozen-test defects require contract review. An operational stop needs
+reconciliation before further work.
+
+The host labels excerpts for the actual endpoint. For synthetic media bind
+the source digest, image region or frame interval and timebase to the candidate
+and reproduction steps. Omit restricted optional inputs before serialization.
+Missing mandatory rights or unverifiable content stops the affected request.
+Never reconstruct missing evidence from a summary or the current checkout.
+
+### Review selection and protected capacity
+
+Before the first protected model operation call BudgetLedger.protect_final
+with a conservative input bound including provider framing, the final output
+allocation and judge_calls set to the total approved Judge allowance. The ledger
+persists these limits across restarts. Competing requests must leave space for
+one independent final request. A final reservation uses actual requested bounds
+and charges usage through normal reconciliation. Before a repair, protect the
+next final review again within the same allowance. A capacity stop needs host
+review and grants no replacement or renewal.
+
+Use review_routes to supply per-unit access labels and risk levels. Equal labels
+assert permission to combine the questions under one authorized transport.
+Use distinct labels for incompatible material. Each unit still requires review
+authority. A grouped answer must cover each unit exactly once. Keep design,
+contract, preparation and integrated gates separate when readiness differs.
+The first integrated review covers all tasks. Follow-up highlights open findings,
+affected units and regressions while retaining full-suite and task coverage.
+A mandatory violation blocks. An optional preference remains in the audit.
+
+For a material dispute use LocalExecutionServices.adjudicate with the current
+evidence, unit, topic and documented justification. The host supplies a separate
+read-only session and a second review grant when adjudication is warranted.
+The existing budget and disclosure rules still apply. The Architect resolves
+technical disagreements. Humans resolve creative and scope changes. No review
+can accept the candidate or increase the retry limit.
+
+When a finding has linked originals, the trusted host can supply
+repair_materials(candidate, gate, observed) to LocalExecutionServices. Return
+a tuple of Archive.put references for that exact observation and revision.
+Include source identity, region or timed interval and reproduction state.
+Set optional=True on a reference only when its absence cannot affect repair.
+Use repair_access(unit_id) to return the currently permitted categories at
+dispatch. Additional originals default to withheld. Missing required access
+stops the send. The authority gate still checks the complete outgoing bytes.
+When several tests fail together, prefix each assertion with the exact test
+name followed by a colon and space. Ambiguous messages require attribution.

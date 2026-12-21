@@ -91,7 +91,13 @@ class RetryPolicy:
             return RetryAction("pass")
         if observation is None or not observation.failing or judge_class not in ("implementation", "contract"):
             raise ValueError("Failure requires normalized identities and a valid per-unit judgment")
-        trend = classify(state.previous, observation)
+        # A successful mechanical check between Judge rounds cannot by
+        # itself resolve a repeated independent finding.
+        previous = state.previous
+        if stage in ("human_repair", "final_review"):
+            previous = next((entry.observation for entry in reversed(state.history)
+                             if entry.stage == stage), None)
+        trend = classify(previous, observation)
         count = state.failed_attempts + 1
         regressions = state.regressions + int(trend == "REGRESSED")
         escalate = judge_class == "contract" or trend == "STALLED" or count >= self.max_attempts or regressions >= 2

@@ -1,0 +1,23 @@
+# Tasks
+
+## 1. Reproduce and freeze
+
+- [x] 1.1 Run git rev-parse HEAD and git status --porcelain -uall. Compare the pending source, tests and docs manifest with openspec/changes/archive/2026-12-21-preserve-repair-evidence/verification.md. Record the baseline and protected worktree hashes in openspec/changes/restore-review-regressions/verification.md. Preserve the uncommitted implementation as the starting point.
+- [x] 1.2 Author tests/test_review_rollback.py with disposable Git integrations for final Judge and authenticated human repair on revised candidates. In both paths assert first regression restores exact prior bytes and absence before retry, second regression and exhausted regression restore before referral, and ordinary progress and stall produce no spurious restore. Include unchanged and changed refactors.
+- [x] 1.3 Extend tests/test_review_rollback.py with nested review repairs, mixed units, shared invalidation, frozen and unrelated file preservation, contract rework and stale approval refusal. Assert restore order and actual contents at the next dispatch or dossier boundary.
+- [x] 1.4 Add restart cases in tests/test_review_rollback.py before mutation, after a commit before its receipt, between units and before stage completion. Assert one effective restore per changed unit, no repeated charge, grant, review or attempt, and safe stops on revoked authority, missing legacy baseline, changed ownership, corrupt reference and conflicting tree.
+- [x] 1.5 Run uv run pytest -q tests/test_review_rollback.py --tb=short. Require collected cases and meaningful RED evidence for each handler showing skipped restoration or wrong bytes. Record traces and Get-FileHash tests/test_review_rollback.py in openspec/changes/restore-review-regressions/verification.md. Freeze all cycle tests before implementation. Return defective tests or requirements to planning.
+
+## 2. Implement against frozen cases
+
+- [x] 2.1 In src/unity_coder/core/local_executor.py retain source-specific private pre-repair references through checkpoint reload, refactor and intervening reviews. Run uv run pytest -q tests/test_review_rollback.py and confirm the pinned files match the original repair input across restart. Record any remaining handler failures.
+- [x] 2.2 In src/unity_coder/core/local_executor.py share authorized durable restoration across mechanical, final and human paths. Complete all required restores before retry or referral and invalidate affected evidence. Run uv run pytest -q tests/test_review_rollback.py tests/test_loop_control.py tests/test_human_review.py and verify both handlers restore only eligible paths in order.
+- [x] 2.3 Reconcile partial restoration through src/unity_coder/core/local_executor.py and the existing src/unity_coder/core/effects.py journal. Extend the latter only if needed. Run uv run pytest -q tests/test_review_rollback.py tests/test_production_effect_recovery.py tests/test_authority_dispatch.py. Require GREEN including unchanged accounting and no unproven writes.
+- [x] 2.4 Document private checkpoint compatibility and safe recovery in docs/storage-compatibility.md. Compare against missing and corrupt baseline results. Refactor only implementation-owned files, repeat the commands in 2.2 and 2.3 and verify unchanged frozen hashes and GREEN.
+
+## 3. Verify M02 correction
+
+- [x] 3.1 Review all eight scenarios in openspec/changes/restore-review-regressions/specs/repair-evidence/spec.md against executor traces and existing tests. Map both handlers to the archived scenario 13 warning in openspec/changes/restore-review-regressions/verification.md. Require observed restoration before exit.
+- [x] 3.2 After compliance review inspect src/unity_coder/core/local_executor.py and src/unity_coder/core/effects.py for stale baselines, unauthorized writes, replay drift and duplicate consumption. Resolve in-scope findings and rerun uv run pytest -q tests/test_review_rollback.py with frozen hashes intact.
+- [x] 3.3 Run uv sync --frozen and uv run pytest -q offline without engine or provider credentials. Confirm uv run langgraph dev --allow-blocking lists unity_coder. Run pnpm exec openspec validate restore-review-regressions --strict and git diff --check. Require successful exits and compare protected snapshots.
+- [x] 3.4 Complete openspec/changes/restore-review-regressions/verification.md with fresh commands, hashes, before and after file digests, retry and escalation ordering, replay counts, authority denials and limitations. Check against docs/implementation-roadmap.md and report M02 complete only when the outstanding warning and all applicable gates are satisfied.
