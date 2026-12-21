@@ -39,6 +39,14 @@ selected planning worktree. If either is missing, stop before coding. Never
 use the generic Apply loop as a fallback. Framework development retains its
 own OpenSpec workflow.
 
+## Milestone worktrees
+
+Start each framework milestone in a fresh external Git worktree on a
+codex/ feature branch from the previous verified milestone's exact handoff
+commit. Follow the [milestone checklist](QUICKSTART.md#framework-milestone-worktrees).
+Keep older worktrees and pending changes intact. Never import their uncommitted
+files into a new milestone without a separate review and authorization.
+
 ## Read before writing code
 
 1. `HANDOFF.md` — current status, acceptance limits and traps

@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 from collections.abc import Mapping
 from .ai_models import ModelClient, ModelError, ModelReply
+from .authority import Authority, Denied, Request
 from .budget import BudgetLedger
 from .journal import run_prefix
 from .ownership import confined_path
@@ -28,7 +29,11 @@ def judge_prompt(evidence: JudgeInput) -> str:
 
 
 class ModelCalls:
-    def __init__(self, client: ModelClient, budget: BudgetLedger, run_id: str) -> None:
+    def __init__(self, client: ModelClient, budget: BudgetLedger, run_id: str, *,
+                 authority: Authority | None = None) -> None:
+        if authority and (authority.run != run_id or authority.root.resolve() != budget.root.resolve()):
+            raise Denied("Model authority belongs to a different run")
+        self.authority = authority
         client.validate_run(budget.root, run_id)
         self.client, self.budget = client, budget
         self.prefix = run_prefix(run_id) + '/model-calls'
@@ -60,6 +65,19 @@ class ModelCalls:
                 raise ModelError('Paid call identity changed; no automatic replay')
             # UTF-8 byte count plus framing allowance is conservative for input
             # tokenization. Actual provider-reported usage remains authoritative.
+            gate = self.authority
+            if gate:
+                ledger = self.budget._read()
+                if (prior is None) != (call_id not in ledger["calls"]):
+                    raise ModelError("Existing reservation requires reconciliation")
+                current = ledger["cycles"]
+                if not current or current[str(len(current))]["sha256"] != gate.revision:
+                    raise Denied("Stale contract authority")
+                req = Request(config.role, unit_id or "*", "send", config.model,
+                              self.client.destination())
+                gate.check_payload(req, prompt)
+                binding = json.dumps(identity, sort_keys=True)
+                gate.require(req, operation_id=call_id, identity=binding, replay=prior is not None)
             if prior is None:
                 self.client.before_dispatch()
             self.budget.reserve(call_id, unit_id, self.client.reserve_input(prompt), max_output_tokens)
@@ -71,6 +89,20 @@ class ModelCalls:
                     raise ModelError('Pending paid call requires reconciliation; usage remains reserved')
                 reply = ModelReply(**prior['reply'])
             else:
+                if gate:
+                    try:
+                        cycles = self.budget._read()["cycles"]
+                        if (cycles != current or self.client.config != config
+                                or self.client.destination() != req.destination
+                                or self.client.request_identity() != backend_identity):
+                            raise Denied("Provider changed after reservation")
+                        gate.check_payload(req, prompt)
+                        gate.require(req, operation_id=call_id, identity=binding, consume=True)
+                    except Denied:
+                        # The receipt guard is held and this path has not called
+                        # the transport. No earlier unknown receipt may be released.
+                        self.budget.reconcile(call_id, 0, 0)
+                        raise
                 atomic_write(self.budget.root, path, json.dumps({'identity':identity}).encode())
                 try:
                     reply = self.client.generate_operation(call_id, prompt, max_output_tokens=max_output_tokens)
@@ -82,4 +114,8 @@ class ModelCalls:
                     raise
                 atomic_write(self.budget.root, path, json.dumps({'identity':identity,'reply':asdict(reply)}).encode())
             self.budget.reconcile(call_id, reply.input_tokens, reply.output_tokens)
+            if gate:
+                if reply.model != config.model:
+                    raise Denied("Unverified responding model")
+                gate.require(req, operation_id=call_id, identity=binding, replay=True)
             return reply

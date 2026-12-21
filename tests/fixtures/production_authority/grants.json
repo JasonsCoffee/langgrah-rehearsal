@@ -1,0 +1,18 @@
+{
+  "id": "g1",
+  "run": "run",
+  "revision": "contract",
+  "issuer": "owner",
+  "actor": "writer",
+  "role": "coder",
+  "unit": "A",
+  "operation": "send",
+  "resource": "model-coder",
+  "destination": "https://approved.invalid/chat/completions",
+  "expires": 100,
+  "limit": 3,
+  "categories": [
+    "code",
+    "assertion"
+  ]
+}

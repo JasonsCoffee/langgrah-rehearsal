@@ -74,6 +74,26 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:2025/assistants/search -Con
 Expect `unity_coder`. Stop the server with Ctrl-C when finished. Starting this
 server checks graph availability; it does not provision a target or start coding.
 
+### Framework milestone worktrees
+
+1. Identify the previous milestone's verified handoff and record its full
+   commit ID. If the published tip includes later archive or documentation
+   changes, check that difference against the verified candidate first.
+2. Run `git worktree list --porcelain`. Record each existing checkout's HEAD,
+   index and pending files privately, including untracked files. Keep prior
+   work in place. Do not stash, clean, reset or reuse a pending checkout.
+3. Choose a short unused external path and a fresh feature branch. For
+   example, use `git worktree add -b codex/<first-change> <milestone-dir>/dev <handoff-commit>`
+   with the actual values substituted. Keep private evidence outside dev.
+4. In the new checkout compare `git rev-parse HEAD` with the recorded commit
+   and require empty `git status --porcelain -uall` before writing. Stop on
+   unexpected differences. Install from pins using [offline setup](#1-offline-setup)
+   and run the relevant baseline tests. Record the checks that ran.
+5. Plan and test in the isolated checkout. Preserve the original manifests
+   and compare them again at handoff. Verify each milestone on its own evidence
+   before selecting the next base. Apply, publication, promotion and cleanup
+   remain separate decisions.
+
 ### Configure the target project
 
 **Required before target Apply.** The framework install, model credentials

@@ -136,6 +136,13 @@ class CodexModelClient(ModelClient):
             raise ValueError('Codex worker root must exclude trusted receipt state')
         self.exchange,self.authorize = exchange,authorize
 
+    def destination(self) -> str:
+        from .authority import Denied
+        if (self.config.model != self.policy.model or self.config.role != self.policy.role
+                or self.config.base_url != "stdio://codex-app-server" or any(self.working_root.iterdir())):
+            raise Denied("Unverified CLI context")
+        return self.config.base_url
+
     def validate_output_limit(self, max_output_tokens: int) -> None:
         super().validate_output_limit(max_output_tokens)
         if self.policy.budget_mode == 'require_hard_caps':

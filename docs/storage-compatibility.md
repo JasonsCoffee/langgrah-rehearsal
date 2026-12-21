@@ -54,3 +54,20 @@ human records. Matching history is inspectable, never a delivery credential.
 Changed candidates and absent capabilities fail the compatibility check.
 The fixture gate recognizes only these pinned records. It does not add a
 general importer, confer authority on legacy data or alter live readers.
+
+## Private production authority
+
+Format 1 stores the host policy digest, revocations, interventions, operation
+bindings and audit in the private run's authority directory keyed by contract
+digest. The host retains verified grants and reconstructs them on each open.
+The checksum detects damage. Access control on the private root and the
+trusted host establish provenance. Denials use separate content-addressed
+records so a refused operation cannot modify a restored policy.
+
+Inspect historical results without enrollment. Missing, incompatible, damaged
+or differently scoped records cannot resume. Never initialize over a lost
+record or infer authorization from a receipt. Enroll only fresh mandates,
+reconcile holds first and keep the earlier records. No in-place migration.
+For rollback stop dispatch, preserve private history including revocations,
+compare copies and use the compatible isolated checkout for inspection.
+Older readers cannot enforce new gates and must not resume protected work.

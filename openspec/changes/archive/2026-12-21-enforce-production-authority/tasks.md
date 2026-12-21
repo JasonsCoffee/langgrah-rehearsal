@@ -1,0 +1,32 @@
+# Tasks
+
+## 1. Freeze authority scenarios before changing dispatch
+
+- [x] 1.1 Confirm the isolated base with git rev-parse HEAD and git status --porcelain -uall. Compare src/unity_coder/ and docs/decisions.md to 45e4b65. Record the exact baseline, expected planning and guide edits, protected original worktrees and rollback references in openspec/changes/enforce-production-authority/verification.md. Stop on unexplained drift.
+- [x] 1.2 Author tests/test_production_authority.py and tests/fixtures/production_authority/grants.json with fake host identities, clock and scopes. Assert private edits, refusal, missing authority, planner/Architect/human referrals, invalid grants and denial of edits to frozen tests.
+- [x] 1.3 Author tests/test_authority_dispatch.py with deterministic barriers and private state. Assert two permitted operations, revocation before the third, independent continuation, expiry, mismatches, lease races, interrupted reservations, late receipts, replay and restart without duplicate charges.
+- [x] 1.4 Author tests/test_authority_steering.py for read-only status, scoped pause, dependent cancellation, run cancellation, resumption and changed scope. Assert preserved compatible outputs, independent progress and no unauthorized effects.
+- [x] 1.5 Author tests/test_authority_disclosure.py with spies and synthetic code, assertion, capture and motion inputs. Assert exact authorized bytes, rights checks, fallback refusal, withheld or corrupt evidence, no leakage in audit records and no extra provider calls.
+- [x] 1.6 Author tests/test_authority_review.py for same-model aliases, contributor self-review, read-only Judge access, hidden authorship, authentic decision types, changed evidence, deferrals and distinct downstream permissions. Assert no effect from Judge readiness alone.
+- [x] 1.7 Run uv run pytest -q tests/test_production_authority.py tests/test_authority_dispatch.py tests/test_authority_steering.py tests/test_authority_disclosure.py tests/test_authority_review.py. Record meaningful RED failures and hashes of all cycle tests and fixtures in openspec/changes/enforce-production-authority/verification.md. Freeze before any implementation. Return defective expectations to planning.
+
+## 2. Enforce decision rights and grants
+
+- [x] 2.1 Implement typed decisions and verified host input in src/unity_coder/core/authority.py. Integrate src/unity_coder/delegated_apply.py and src/unity_coder/core/execution_host.py. Run uv run pytest -q tests/test_production_authority.py tests/test_delegated_apply.py and verify referral without direct fallback. Document authority sources in docs/delegated-apply.md.
+- [x] 2.2 Bind grant validity to admission and effect ordering in src/unity_coder/core/authority.py, src/unity_coder/core/model_calls.py and src/unity_coder/core/local_executor.py. Run uv run pytest -q tests/test_authority_dispatch.py tests/test_budget.py tests/test_recovery.py. Require no new spend after revocation and preserved unknown holds.
+- [x] 2.3 Exercise versioned records and rollback on copies with tests/test_authority_dispatch.py. Publish read, resume and migration limits in docs/storage-compatibility.md. Require intact historical bytes, no implicit upgrade and explicit denial for future or corrupt state.
+- [x] 2.4 Wire scoped steering in src/unity_coder/core/executor.py and src/unity_coder/core/local_executor.py. Run uv run pytest -q tests/test_authority_steering.py tests/test_executor_graph.py. Document pause versus cancellation in docs/delegated-apply.md and compare independent work and ledger traces after restart.
+
+## 3. Restrict disclosure and review
+
+- [x] 3.1 Enforce actual recipient and material checks at src/unity_coder/core/model_calls.py and provider boundaries in src/unity_coder/core/ai_models.py, src/unity_coder/core/antigravity.py and src/unity_coder/core/codex_backend.py. Run uv run pytest -q tests/test_authority_disclosure.py. Verify the transport sees only permitted bytes and document blocked routes in docs/delegated-apply.md.
+- [x] 3.2 Enforce independent read-only sessions before review in src/unity_coder/core/local_executor.py and validate reviewer identity in src/unity_coder/core/final_review.py. Run uv run pytest -q tests/test_authority_review.py tests/test_final_review.py -k review. Require original evidence, no author cues, no mutation and a redacted access audit.
+- [x] 3.3 Bind human decisions in src/unity_coder/core/review.py and src/unity_coder/core/completion.py. Run uv run pytest -q tests/test_authority_review.py tests/test_human_review.py tests/test_production_review_delivery.py. Demonstrate separate downstream permissions without executing publication. Update docs/delegated-apply.md with the exact review sequence.
+- [x] 3.4 Repeat the five frozen modules from task 1.7 to GREEN, refactor only implementation-owned files and repeat with unchanged test hashes. Record both outcomes in openspec/changes/enforce-production-authority/verification.md.
+
+## 4. Review and verify the integrated change
+
+- [x] 4.1 Review all scenarios in openspec/changes/enforce-production-authority/specs/production-authority/spec.md against actual results. Present the visual-only decision, changed candidate, denied behavior and release, retained history and reviewer-access audit for human AUT-004 review. Record the decision and limitations in openspec/changes/enforce-production-authority/verification.md.
+- [x] 4.2 After compliance review, check src/unity_coder/core/authority.py and all changed callers for missed dispatch paths, stale replay, leaked content, lock ordering and policy drift. Resolve findings within ownership, rerun affected checks and verify frozen hashes.
+- [x] 4.3 Run uv sync --frozen, uv run pytest -q offline without credentials or Unity, uv run langgraph dev --allow-blocking until unity_coder from langgraph.json is listed and pnpm exec openspec validate enforce-production-authority --strict. Compare original worktree manifests and record exact commands, candidate, environment, statuses and hashes in openspec/changes/enforce-production-authority/verification.md.
+- [x] 4.4 Publish one evidence row per AUT-001 through AUT-005, JDG-002 and applicable engineering criterion in openspec/changes/enforce-production-authority/verification.md. Distinguish offline, review and unavailable live evidence. List C2 and C4 partial coverage, unresolved gates, costs and rollback. Keep M02 open for preserve-repair-evidence.

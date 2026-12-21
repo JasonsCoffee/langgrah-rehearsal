@@ -186,6 +186,24 @@ def dispatch(root: Path, change: str, host: Host | None = None) -> dict[str, obj
         mapped = {link.task_ref for link in boundary.contract.task_links}
         if not mapped or not mapped <= pending:
             raise ApplyBlocked("Expected pending task mappings")
+        # Installed production hosts must bind explicit run authority. A directly
+        # injected local host remains the trusted offline integration seam.
+        gate = getattr(executor.services, "authority", None)
+        workers = getattr(executor.services, "workers", None)
+        clients = [getattr(workers, name, None) for name in ("coder", "judge_calls")]
+        if gate is None and (host is None or any(client is not None for client in clients)):
+            raise ApplyBlocked("Installed host lacks production authority")
+        if gate is not None:
+            from .core.authority import Authority, Request
+            if not isinstance(gate, Authority) or any(
+                client is not None and getattr(client, "authority", None) is not gate for client in clients
+            ):
+                raise ApplyBlocked("Unbound production authority")
+            if (gate.root.resolve() != executor.root.resolve() or gate.run != executor.run_id
+                    or gate.revision != executor.contract.sha256):
+                raise ApplyBlocked("Host authority identity differs")
+            gate.require(Request("engine", "*", "apply", change, executor.run_id),
+                         operation_id=change, identity=executor.contract.sha256, consume=True, durable=True)
         return invoke_local(boundary, executor)
 
 

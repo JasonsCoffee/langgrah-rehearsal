@@ -102,12 +102,53 @@ def test_unconfigured_and_custom_targets_are_not_overwritten(project):
     assert not (project / "openspec/schemas/spec-driven").exists()
 
 
+def test_unbound_installed_host_stops_before_work(project, local, monkeypatch, capsys):
+    from unity_coder import delegated_apply as api
+    api.configure(project)
+    executor, services, workers, verified, repo, review = local
+
+    @contextmanager
+    def provider(root, raw):
+        context = discover_context(root, raw, sources={})
+        yield ArchitectBoundary(root, executor.root, executor.run_id, executor.contract, context), executor
+
+    monkeypatch.setattr(api, "installed_host", lambda: provider)
+    assert api.main(["apply", "--root", str(project), "--change", "queue-reorder"]) != 0
+    assert "blocked" in capsys.readouterr().err
+    assert not workers.calls and not verified and executor.stage() == "prepare"
+    assert services.budget.totals() == (0, 0)
+
+
 def test_cli_resumes_authenticated_pass_without_marking_tasks(project, local, monkeypatch, capsys):
     from unity_coder import delegated_apply as api
     from unity_coder.core.local_executor import _verification
     from types import SimpleNamespace
     api.configure(project)
     executor, services, workers, verified, repo, review = local
+
+    from unity_coder.core.authority import Authority, Grant, Reviewer
+
+    scopes = [("engine", "*", "apply", "queue-reorder", executor.run_id),
+              ("engine", "*", "complete", "finalize", services.integration.branch),
+              ("judge", "*", "review", "final", "offline-reviewer")]
+    for unit in executor.contract.units:
+        if unit.role == "test":
+            scopes.append(("judge", unit.id, "review", "tests", "offline-reviewer"))
+        else:
+            for stage in ("green", "refactor"):
+                scopes.extend([("coder", unit.id, "work", stage, services.integration.branch),
+                               ("engine", unit.id, "integrate", stage, services.integration.branch)])
+            scopes.extend(("coder", unit.id, "write", path, services.integration.base_revision)
+                          for path in unit.owns)
+    grants = [Grant(str(i), executor.run_id, executor.contract.sha256, "human", role,
+                    role, uid, action, resource, destination, 100, 1, ())
+              for i, (role, uid, action, resource, destination) in enumerate(scopes)]
+    services.authority = Authority(
+        executor.root, executor.run_id, executor.contract.sha256, grants, clock=lambda: 1,
+        identify=lambda role, uid: role, authenticate=review.authenticate,
+        reviewer=Reviewer("judge", "readonly", "offline-reviewer", "independent",
+                          ("coder",), ("work",), ("offline-implementer",)))
+    services.authority.initialize()
 
     @contextmanager
     def provider(root, raw):

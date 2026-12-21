@@ -63,6 +63,7 @@ class CandidateCompletion:
             wire = json.loads(json.dumps(asdict(request)))
             if approval.get('request') != wire or approval.get('decision') != 'accept':
                 raise ValueError('Exact-candidate human approval required')
+            review.check_scope(approval, complete=True)
             before = request.candidate_revision
             files = self._files(before)
             if {p: sha256(v).hexdigest() for p, v in files.items()} != approval['files']:

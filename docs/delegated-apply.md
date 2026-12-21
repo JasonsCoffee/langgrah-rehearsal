@@ -208,3 +208,61 @@ the pinned Node dependencies. A skipped integration suite provides no proof
 of CLI routing. Fixtures exercise real OpenSpec discovery and LangGraph with
 disposable Git repositories, offline workers and a simulated human credential.
 No model subscription or Unity host is required.
+
+## Production authority
+
+An installed Apply host must supply a private Authority bound to the executor
+state root, run and contract digest. Issue grants only in the trusted host
+after authenticating the issuer. Resolve actor identities from the host session,
+never from a prompt, project file or model response. The directly injected host
+argument exists for trusted offline composition. A missing installed policy
+blocks Apply without a direct implementation fallback.
+
+Use exact operation, role, unit, resource and destination strings. The engine
+Apply scope uses unit *, change name and run ID. Worker writes name an owned
+path and base revision and still pass ownership and freeze checks. A refusal
+blocks the effect. Refer domain choices to the planner, shared interfaces and
+ownership to the Architect and product, creative or exposure changes to the
+human. No referral edits a contract.
+
+Use ProductionExecutor.steer with a host-authenticated owner session.
+Status reads without advancing. Pause covers the selected unit and dependencies
+waiting on it. Supply the contract dependency map at enrollment. Independent
+peers can finish and retain receipts. Resume requires successful host
+reconciliation and fresh checks on the next operation. Cancel and scope
+changes cannot be unpaused. Use * for the whole run. Keep prior charges,
+including unknown reservations, and quarantine late cancelled results.
+
+Bind every ModelCalls and LocalExecutionServices instance to the same authority.
+Grant send to the exact model and destination returned by the client, including
+any upstream route. Reject redirects, changed routes, nonempty CLI workspaces
+and unverified tool context. The trusted inspect callback must map every
+prompt byte to approved originals with category, digest and recipient-specific
+rights. Build optional omissions with packet before generating the prompt.
+Missing classification or required material stops transmission. Audit hashes
+and host identities stay private. Never use a model to certify its own inputs.
+
+### Production review sequence
+
+1. Supply canonical model names, contributor identities and session IDs to
+   Reviewer. Use a separate read-only session. The routing reason is a
+   non-sensitive host label. Grant review for tests, defect or final using
+   the effective Judge model as destination. Model sends still need their own
+   grants. Expose only criteria, spec, evidence and candidate material.
+2. Offer full-suite evidence and the exact snapshot. A visual package requires
+   both visual and behavior decisions. Call ReviewGate.decide separately for
+   each component using an authenticated human credential. Record deferred
+   limitations explicitly. Findings instead require repair or contract review.
+   The ordinary code package retains code-only acceptance.
+3. Recheck hashes before resume and completion. A changed input requires
+   verification and a new request. Prior decisions remain historical.
+   Grant complete for finalize on the integration branch separately.
+   An accepted result does not authorize transfer, merge, push or release.
+   A downstream host must check the accepted revision, action and exact
+   destination and consume a distinct grant before each effect.
+
+Use work and integrate grants for each authorized stage on the integration
+branch. Use restore only for explicit restoration. The write permission still
+names the private base and path. Reserve new authority for a changed base.
+Trusted offline callbacks with no model clients remain available for tests.
+An installed host cannot use that exception.

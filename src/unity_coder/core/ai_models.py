@@ -142,6 +142,17 @@ class ModelClient:
     def validate_run(self, root: Path, run_id: str) -> None:
         """Run-scoped clients must bind their durable state to the caller's ledger."""
 
+    def destination(self) -> str:
+        from .authority import Denied
+        parts = urlsplit(self.config.base_url)
+        if (parts.scheme != "https" or not parts.hostname or parts.username is not None
+                or parts.query or parts.fragment):
+            raise Denied("Unsupported model destination")
+        url = self.config.base_url + "/chat/completions"
+        if self.config.upstream_provider:
+            return json.dumps([url, self.config.upstream_provider], separators=(",", ":"))
+        return url
+
     def before_dispatch(self) -> None:
         """Check availability before reserving a new call. Cached calls skip this."""
 

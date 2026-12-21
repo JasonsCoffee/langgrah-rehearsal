@@ -46,12 +46,17 @@ class ReviewPackage:
 
 
 class ReviewGate:
-    def __init__(self, lifecycle: RunLifecycle, *, authenticate_human: Callable[[str], str | None]) -> None:
+    def __init__(self, lifecycle: RunLifecycle, *, authenticate_human: Callable[[str], str | None],
+                 required_decisions: tuple[str, ...] = ()) -> None:
         """The callback must authenticate a human session, never a model claim.
 
         Coding tools cannot expose this object or its callback. Credentials are
         transient and are never persisted in review records.
         """
+        if (len(set(required_decisions)) != len(required_decisions)
+                or set(required_decisions) - {"visual", "behavior", "code"}):
+            raise ValueError("Unknown or duplicate review scope")
+        self.required = tuple(required_decisions)
         self.lifecycle = lifecycle
         self.authenticate = authenticate_human
         self.root = lifecycle.root
@@ -68,6 +73,25 @@ class ReviewGate:
         if (request.run_id != self.lifecycle.run_id or request.contract_version != self.lifecycle.contract_version
             or request.contract_sha256 != self.lifecycle.contract_sha256):
             raise ValueError("Review belongs to another run/contract")
+
+    def _hashes(self, refs: list[str]) -> dict[str, str]:
+        try:
+            return {ref: sha256(confined_path(self.root, ref).read_bytes()).hexdigest() for ref in refs}
+        except OSError:
+            raise ValueError("Missing review evidence") from None
+
+    def check_scope(self, record: dict, *, complete: bool = False) -> None:
+        required = record.get("required_decisions", [])
+        if (not set(self.required) <= set(required)
+                or (record.get("package", {}).get("scope") == "visual"
+                    and not {"visual", "behavior"} <= set(required))):
+            raise ValueError("Review scope changed")
+        if required:
+            if (record.get("format_version") != 1
+                    or self._hashes(record["evidence_refs"]) != record.get("evidence_hashes")):
+                raise ValueError("Changed evidence requires fresh verification")
+            if complete and any(record["decisions"].get(k, {}).get("decision") != "accept" for k in required):
+                raise ValueError("Missing required human decisions")
 
     def offer(self, evidence: VerificationResult, files: Mapping[str, bytes], *,
               evidence_refs: tuple[str, ...], package: ReviewPackage | None = None) -> dict[str, object]:
@@ -88,6 +112,12 @@ class ReviewGate:
         if package is not None:
             package.validate(request, files)
             record['package'] = json.loads(json.dumps(asdict(package)))
+        required = set(self.required)
+        if package:
+            required.update(("visual", "behavior") if package.scope == "visual" else ("code",))
+        if required:
+            record.update(format_version=1, required_decisions=sorted(required),
+                          evidence_hashes=self._hashes(list(evidence_refs)), decisions={})
         with file_guard(self.root, self.guard):
             if confined_path(self.root, self.path).exists():
                 prior = self.state()
@@ -96,6 +126,10 @@ class ReviewGate:
                         raise ValueError('Review guidance changed without fresh verification')
                     if prior["files"] != record["files"]:
                         raise ValueError("Candidate bytes changed without a new identity")
+                    if any(prior.get(key) != record.get(key) for key in
+                           ("evidence_refs", "evidence_hashes", "required_decisions", "format_version")):
+                        raise ValueError("Changed inputs require fresh verification")
+                    record = prior
                     if prior["decision"] != "pending":
                         raise ValueError("Reviewed request requires a fresh verification request")
                 else:
@@ -109,7 +143,8 @@ class ReviewGate:
 
     def decide(self, credential: str, request: VerificationRequest,
                decision: Literal["accept", "implementation", "contract"], *,
-               findings: tuple[str, ...]) -> dict[str, object]:
+               findings: tuple[str, ...], component: str | None = None,
+               deferred: tuple[str, ...] = ()) -> dict[str, object]:
         reviewer = self.authenticate(credential)
         if not reviewer:
             raise ValueError("Authenticated human review required")
@@ -122,6 +157,22 @@ class ReviewGate:
             record = self.state()
             if record["request"] != _wire(request) or record["decision"] != "pending":
                 raise ValueError("Stale or already consumed human review")
+            self.check_scope(record)
+            required = record.get("required_decisions", [])
+            if required:
+                if component is None and required == ["code"]:
+                    component = "code"
+                if (component not in required or component in record["decisions"]
+                        or any(not isinstance(x, str) or not x.strip() for x in deferred)):
+                    raise ValueError("Missing, duplicate or invalid review component")
+                record["decisions"][component] = dict(
+                    decision=decision, reviewer=reviewer, deferred=list(deferred),
+                    findings=list(findings), reviewed_utc=datetime.now(timezone.utc).isoformat())
+                if decision == "accept" and set(record["decisions"]) != set(required):
+                    self._write(record)
+                    return record
+            elif component or deferred:
+                raise ValueError("Legacy offer is code-only")
             action = {"accept": "finalize", "implementation": "repair", "contract": "rework"}[decision]
             record.update(decision=decision, action=action, reviewer=reviewer, findings=list(findings),
                           reviewed_utc=datetime.now(timezone.utc).isoformat(), contract_version=request.contract_version)
@@ -135,6 +186,7 @@ class ReviewGate:
             record = self.state()
             if record["request"] != _wire(request) or record["decision"] != "accept":
                 raise ValueError("No human approval for this candidate")
+            self.check_scope(record, complete=True)
             if parent_revision != request.candidate_revision or not completion_revision:
                 raise ValueError("Completion does not descend from approved parent")
             before = dict(record["files"])

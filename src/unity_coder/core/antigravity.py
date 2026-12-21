@@ -81,6 +81,7 @@ class AntigravityCoder(ModelClient):
         self.state = state
         self.prefix = run_prefix(run_id) + "/antigravity"
         self.executable = executable or executable_path()
+        self._permissions = json.loads(json.dumps(SETTINGS["permissions"]))
         self.max_calls = max_calls
         self.authorize = authorize
         self.session_timeout = session_timeout
@@ -105,6 +106,14 @@ class AntigravityCoder(ModelClient):
     def validate_run(self, root: Path, run_id: str) -> None:
         if self.state.resolve() != root.resolve() or self.prefix != run_prefix(run_id) + "/antigravity":
             raise ModelError("Antigravity claims must belong to the ledger run")
+
+    def destination(self) -> str:
+        from .authority import Denied
+        if (self.config.model != MODEL or self.config.base_url != "stdio://agy"
+                or SETTINGS.get("useG1Credits") is not False
+                or SETTINGS.get("permissions") != self._permissions):
+            raise Denied("Unverified subscription context")
+        return self.config.base_url
 
     def before_dispatch(self) -> None:
         quota = quota_report(self.executable)

@@ -75,6 +75,22 @@ class ProductionExecutor:
         self.lease.assert_held()
         return str(self._read()["stage"])
 
+    def steer(self, credential: str, action: str, unit: str, *,
+              reconcile: Callable[[], bool] | None = None) -> str:
+        """Run independently of the stage lock, even while waiting for receipts."""
+        self.lease.assert_held()
+        gate = getattr(self.services, "authority", None)
+        if (gate is None or gate.run != self.run_id or gate.revision != self.contract.sha256
+                or gate.root.resolve() != self.root.resolve()):
+            raise ValueError("Current host authority required")
+        cancel = action == "cancel" and unit == "*"
+        if cancel and self.stage() in ("finalize", "ended"):
+            raise ValueError("Execution already finalizing or ended")
+        status = gate.steer(credential, action, unit, reconcile=reconcile)
+        if cancel:
+            self.request_cancel()
+        return status
+
     def request_cancel(self) -> None:
         """Trusted host request; completion waits for active services to quiesce."""
         self.lease.assert_held()
@@ -202,6 +218,8 @@ class ProductionExecutor:
                 or request.get("candidate_revision") != result.get("candidate_revision")
                 or not record.get("reviewer")):
                 raise ValueError("Review identity is stale or unauthenticated")
+            if getattr(self.services, "authority", None):
+                self.services.review.check_scope(record, complete=record.get("decision") == "accept")
             next_stage = {"accept":"finalize","implementation":"repair","contract":"rework"}.get(record.get("decision"))
             if next_stage is None:
                 raise ValueError("Pending review cannot resume execution")

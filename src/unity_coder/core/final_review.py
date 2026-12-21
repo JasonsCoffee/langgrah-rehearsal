@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+from .authority import Reviewer
 from .ownership import confined_path
 from .contracts import _text, _object
 
@@ -35,11 +36,14 @@ def validate_verdict(value: object, tasks: set[str], implementers: set[str]) -> 
         _text(finding["reason"])
 
 
-def validate_review(record: Mapping[str, object], tasks: set[str], implementers: set[str]) -> None:
+def validate_review(record: Mapping[str, object], tasks: set[str], implementers: set[str], *,
+                    reviewer: Reviewer | None = None) -> None:
     if set(record) != {"judge", "coder", "verdict"}:
         raise ValueError("Missing reviewer identity")
     if _text(record["judge"]).strip().casefold() == _text(record["coder"]).strip().casefold():
         raise ValueError("Independent reviewer required")
+    if reviewer and (record["judge"] != reviewer.model or record["coder"] not in reviewer.contributor_models):
+        raise ValueError("Review receipt does not match the approved route")
     validate_verdict(record["verdict"], tasks, implementers)
 
 

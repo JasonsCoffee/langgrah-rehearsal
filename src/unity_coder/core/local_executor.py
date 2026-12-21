@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from typing import Protocol
 
+from .authority import Authority, Denied, Request
 from .budget import BudgetLedger, BudgetExhausted
 from .ai_models import ModelError
 from .governor import BudgetGovernor
@@ -72,12 +73,25 @@ def _verification(raw: dict) -> VerificationResult:
 class LocalExecutionServices:
     def __init__(self, manager: WorkspaceManager, integration: Workspace, budget: BudgetLedger,
                  workers: CodingWorkers, verify: Verifier, review: ReviewGate, *,
-                 preflight: Callable[[], None], test_config_paths: tuple[str, ...] = (),
+                 preflight: Callable[[], None], authority: Authority | None = None,
+                 test_config_paths: tuple[str, ...] = (),
                  max_attempts: int = 3,
                  review_package: Callable[[VerificationRequest], ReviewPackage] | None = None) -> None:
         self.manager, self.integration, self.budget = manager, integration, budget
         self.workers, self.verifier, self.review, self.preflight = workers, verify, review, preflight
         self.contract, self.root = manager.contract, budget.root
+        self.authority = authority
+        if authority:
+            if (authority.revision != self.contract.sha256 or authority.run != manager.run_id
+                    or authority.root.resolve() != self.root.resolve()):
+                raise Denied("Service authority belongs to another run")
+            for unit in self.contract.units:
+                if not set(unit.depends_on) <= set(authority.dependencies.get(unit.id, ())):
+                    raise Denied("Incomplete steering dependencies")
+            for name in ("coder", "judge_calls"):
+                model = getattr(workers, name, None)
+                if model is not None and getattr(model, "authority", None) is not authority:
+                    raise Denied("Unbound model authority")
         self.review_package = review_package or self._default_review_package
         self.prefix = review.lifecycle.prefix + f"/services-v{self.contract.contract_version}"
         if (review.lifecycle.run_id != manager.run_id or review.lifecycle.contract_sha256 != self.contract.sha256
@@ -228,6 +242,12 @@ class LocalExecutionServices:
         # Serialize selection of confirmed entries with confirmation itself, not
         # just the later Git publication, so a successful confirmation cannot be lost.
         with file_guard(self.root,self.prefix+'/constraints.guard'):
+            if self.authority:
+                self.review.check_scope(self.review.state(), complete=True)
+                self.authority.require(Request("engine", "*", "complete", "finalize", self.integration.branch),
+                                       operation_id=request.candidate_revision,
+                                       identity=json.dumps(asdict(request), sort_keys=True),
+                                       consume=True, durable=True)
             return CandidateCompletion(self.manager,self.integration,self.review).complete(
                 request,self._completion_entries(request))
 
@@ -236,6 +256,8 @@ class LocalExecutionServices:
                                  for u in self.tdd.units},self.active_verification)
 
     def _check_cancel(self) -> None:
+        if self.authority and self.authority.status("*") == "cancel":
+            raise ExecutionCancelled()
         path = confined_path(self.root,self.review.lifecycle.prefix + "/cancel.json")
         if path.exists():
             record = json.loads(path.read_bytes())
@@ -271,6 +293,8 @@ class LocalExecutionServices:
             self.effects.write('transaction',{'stage':stage,'operation':operation_id,'checkpoint':self._save(),'complete':False})
         try:
             self._check_cancel()
+            if self.authority and self.authority.status("*") != "active":
+                raise Denied("Run intervention requires reconciliation")
             report = self._step(stage,operation_id)
             self._check_cancel()
         except ExecutionCancelled:
@@ -351,6 +375,10 @@ class LocalExecutionServices:
             unit = self.tdd.units[unit_id]
             self._check_cancel()
             self.activity[unit_id]=stage+'_coding'
+            if self.authority:
+                self.authority.require(Request("coder", unit_id, "work", stage, self.integration.branch),
+                                       operation_id=operation+"-"+unit_id, identity=base,
+                                       consume=True, durable=True)
             def invoke() -> dict:
                 feedback = (plan.get('preparation_feedback',{}).get(unit_id,'')
                             if stage=='test_authoring' else plan['feedback'])
@@ -361,7 +389,8 @@ class LocalExecutionServices:
             self.tdd.validate_patch(unit_id,patch.files)
             if not patch.reason.strip():
                 raise ValueError("Worker patch requires rationale")
-            host = ExecutionHost(handles[unit_id],self.contract,self.manager.rules,frozen_paths=frozen)
+            host = ExecutionHost(handles[unit_id],self.contract,self.manager.rules,
+                                 frozen_paths=frozen, authority=self.authority)
             for path, content in patch.files.items():
                 host.write_file(path,content)
             result=isolated.capture(handles[unit_id]), patch.reason
@@ -371,9 +400,18 @@ class LocalExecutionServices:
         admitted: set[str] = set()
         with ThreadPoolExecutor(max_workers=len(group),thread_name_prefix="coding-unit") as pool:
             futures = [pool.submit(generate,unit_id) for unit_id in group]
+            blocked = None
             for future in as_completed(futures):
-                candidate,reason = future.result()
-                self._check_cancel()
+                try:
+                    candidate,reason = future.result()
+                    self._check_cancel()
+                    if self.authority:
+                        self.authority.require(
+                            Request("engine", candidate.unit_id, "integrate", stage, self.integration.branch),
+                            operation_id=operation+"-"+candidate.unit_id, identity=base, consume=True, durable=True)
+                except Denied as error:
+                    blocked = error
+                    continue
                 self.effects.apply(operation+'-'+candidate.unit_id,candidate)
                 admitted.add(candidate.unit_id)
                 self.state["patches"][candidate.unit_id] = {p:v.hex() if v is not None else None for p,v in candidate.changes.items()}
@@ -395,6 +433,10 @@ class LocalExecutionServices:
                             early=self._verify(operation+'-early-'+candidate.unit_id,full=False)
                             if early.status=='operational':raise ModelError('Early verification requires reconciliation')
                         finally:self.state['group']=previous
+            if blocked:
+                # Successful peers have durable receipts. Resume the pending
+                # transaction only after reconciliation, never reissue their calls.
+                raise blocked
 
     def _verify(self, operation: str, *, full: bool) -> VerificationResult:
         selection = tuple(link.test_id for link in self.contract.test_links) if full else tuple(dict.fromkeys(
@@ -450,6 +492,21 @@ class LocalExecutionServices:
                               "output_tokens":max(0,self.budget.limits[1]-used[1])})
         return self._end("rework",reason,(ref.as_posix(),))
 
+    def _authorize_review(self, kind: str, unit: str, operation: str, identity: str) -> None:
+        gate = self.authority
+        if gate is None:
+            return
+        reviewer = gate.reviewer
+        if not reviewer:
+            raise Denied("Missing independent reviewer")
+        coder = getattr(self.workers, "coder", None)
+        judge = getattr(self.workers, "judge_calls", None)
+        if ((coder and coder.client.config.model not in reviewer.contributor_models)
+                or (judge and judge.client.config.model != reviewer.model)):
+            raise Denied("Unverified review route")
+        gate.require(Request("judge", unit, "review", kind, reviewer.model),
+                     operation_id=operation+"-"+unit, identity=identity, consume=True, durable=True)
+
     def _failed(self, evidence: VerificationResult, stage: str, operation: str) -> StepResult:
         if evidence.status == "operational":
             return self._end("operational","Verification unavailable",(self.state["evidence_ref"],))
@@ -458,6 +515,7 @@ class LocalExecutionServices:
         for unit_id in related:
             self._check_cancel()
             unit = self.tdd.units[unit_id]
+            self._authorize_review("defect", unit_id, operation, evidence.request.candidate_revision)
             judgment=self.effects.call('judge-'+operation+'-'+unit_id,{'request':asdict(evidence.request),'unit':unit_id},
                 lambda:dict(zip(('classification','reason'),self.workers.judge(unit,evidence,self._context(),operation+'-judge-'+unit_id))))
             classification, reason = judgment['classification'],judgment['reason']
@@ -471,6 +529,10 @@ class LocalExecutionServices:
                 prior = self.effects.read('apply-'+operation+'-restore-'+unit_id)
                 if prior:
                     base = prior['identity']['base']
+                if self.authority:
+                    self.authority.require(Request("engine", unit_id, "integrate", "restore", self.integration.branch),
+                                           operation_id=operation+"-restore-"+unit_id,
+                                           identity=base, consume=True, durable=True)
                 self.effects.apply(operation+'-restore-'+unit_id,WorkspaceCandidate(unit_id,self.contract.sha256,base,{},changes))
             defect_class = "contract" if action.defect_class == "contract" or action.kind == "review" else "implementation"
             defects.append(DossierUnit(unit_id,defect_class,unit.spec_ref,evidence.gate,(self.state["evidence_ref"],),
@@ -498,11 +560,13 @@ class LocalExecutionServices:
         identity = {"request": asdict(request), "tests_sha256": sha256(tests).hexdigest(),
                     "tasks": [asdict(t) for t in self.contract.task_links]}
         name = "final-review-" + operation
+        self._authorize_review("final", "*", operation, json.dumps(identity, sort_keys=True))
         record = self.effects.call(name, identity, lambda: reviewer(evidence, self._context(), name))
         self._check_cancel()
         implementers = {u.id for u in self.tdd.units.values() if u.role == "impl"}
         try:
-            validate_review(record, {t.task_ref for t in self.contract.task_links}, implementers)
+            validate_review(record, {t.task_ref for t in self.contract.task_links}, implementers,
+                            reviewer=self.authority.reviewer if self.authority else None)
         except (ValueError, TypeError):
             raise ModelError("Invalid final review receipt") from None
         raw = json.dumps({"identity": identity, "result": record}, sort_keys=True).encode()
@@ -572,6 +636,8 @@ class LocalExecutionServices:
                             return {'explanation':self.workers.review_tests(unit,self._context(),operation+'-review-'+unit.id)}
                         except TestReviewRejected as exc:
                             return {'rejected':str(exc)}
+                    self._authorize_review("tests", unit.id, operation,
+                                           git(self.integration.path, "rev-parse", "HEAD").decode().strip())
                     reviewed=self.effects.call('review-'+operation+'-'+unit.id,{'unit':unit.id},
                         review_tests)
                     if 'rejected' in reviewed:

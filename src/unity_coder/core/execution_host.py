@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from .authority import Authority, Request, digest
 from .contracts import Contract
 from .ownership import PathRules, confined_path, portable_path, within, validate_owned_path
 from .storage import atomic_write
@@ -11,10 +12,13 @@ from .workspaces import Workspace
 class ExecutionHost:
     def __init__(self, workspace: Workspace, contract: Contract, rules: PathRules, *,
                  mode: str = "mediated-tools", frozen_paths: tuple[str, ...] = (),
-                 approved_reads: tuple[str, ...] = ()) -> None:
+                 approved_reads: tuple[str, ...] = (), authority: Authority | None = None) -> None:
         if mode != "mediated-tools" or workspace.kind != "unit" or workspace.unit_id is None:
             raise ValueError("Unsupported isolation: model must use mediated file tools only")
         self.workspace, self.contract, self.rules = workspace, contract, rules
+        if authority and authority.revision != contract.sha256:
+            raise ValueError("Write authority belongs to a different contract")
+        self.authority = authority
         self.frozen_paths = frozen_paths
         self.read_scopes = (contract.module_root,) + contract.test_roots + approved_reads + (
             contract.spec.path, contract.presentation_ref.path, contract.coding_profile_ref.path, contract.environment_ref.path)
@@ -34,6 +38,11 @@ class ExecutionHost:
                             self.workspace.path, self.rules, self.frozen_paths)
         if self.contract.owner_of(path) != self.workspace.unit_id or any(within(path, p, self.rules) for p in self.frozen_paths):
             raise ValueError("Tool write is outside unit ownership or changes frozen content")
+        if self.authority:
+            base = self.workspace.base_revision
+            self.authority.require(Request("coder", unit.id, "write", path, base),
+                                   operation_id=digest(str((unit.id, base, path, content))),
+                                   consume=True, durable=True)
         atomic_write(self.workspace.path, path, content)
 
     def read_file(self, path: str) -> bytes:
