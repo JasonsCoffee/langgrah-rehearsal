@@ -1,0 +1,261 @@
+{
+  "reference": "d7a76f59ff0a8a84d456b3339efc1c82d923c9fd",
+  "src_tree": "b508e5436008bb3d63af8e327bb7a7c57b5ba578",
+  "feature": "audio-meter: enable gain and match the approved green meter",
+  "model": "fixture",
+  "clock": 0,
+  "tool": "exact gain=1 or meter=green",
+  "cache": "cold per case",
+  "tokenizer": "UTF-8 bytes plus 1024 for reservations only",
+  "temperature": 0,
+  "limits": [
+    4096,
+    128,
+    2,
+    1
+  ],
+  "output": 32,
+  "tests": "tests/test_framework_compatibility.py",
+  "cases": {
+    "clean": {
+      "start": "gain=0",
+      "replies": [
+        "gain=1"
+      ],
+      "expected": {
+        "outcome": "pass",
+        "calls": 1,
+        "repairs": 0,
+        "confirmed": [
+          66,
+          6
+        ],
+        "held": [
+          0,
+          0
+        ]
+      }
+    },
+    "repair": {
+      "start": "gain=0",
+      "replies": [
+        "gain=-1",
+        "gain=1"
+      ],
+      "expected": {
+        "outcome": "pass",
+        "calls": 2,
+        "repairs": 1,
+        "confirmed": [
+          148,
+          13
+        ],
+        "held": [
+          0,
+          0
+        ]
+      }
+    },
+    "oversized": {
+      "start": "gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0gain=0",
+      "replies": [],
+      "expected": {
+        "outcome": "blocked",
+        "calls": 0,
+        "repairs": 0,
+        "confirmed": [
+          0,
+          0
+        ],
+        "held": [
+          0,
+          0
+        ]
+      }
+    },
+    "interrupted": {
+      "start": "gain=0",
+      "replies": [
+        null
+      ],
+      "expected": {
+        "outcome": "held",
+        "calls": 1,
+        "repairs": 0,
+        "confirmed": [
+          0,
+          0
+        ],
+        "held": [
+          1090,
+          32
+        ]
+      }
+    },
+    "visual": {
+      "start": "meter=gray",
+      "replies": [
+        "meter=amber",
+        "meter=green"
+      ],
+      "expected": {
+        "outcome": "pass",
+        "calls": 2,
+        "repairs": 1,
+        "confirmed": [
+          161,
+          22
+        ],
+        "held": [
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "archive": {
+    "run": "archive",
+    "contract_version": 1,
+    "ledger": {
+      "limits": [
+        4096,
+        128,
+        2,
+        1
+      ],
+      "cycles": {
+        "1": {
+          "sha256": "320c9f3940972d5639e34618452fc0120f3ea09fda2bba5366a131e0de775dc4",
+          "lineages": {
+            "mix": [
+              "mix"
+            ]
+          }
+        }
+      },
+      "calls": {
+        "first": {
+          "unit": "mix",
+          "version": 1,
+          "reserved": [
+            1027,
+            32
+          ],
+          "actual": [
+            3,
+            6
+          ]
+        },
+        "hold": {
+          "unit": "mix",
+          "version": 1,
+          "reserved": [
+            1030,
+            32
+          ]
+        }
+      }
+    },
+    "grants": [
+      {
+        "id": "original",
+        "limits": [
+          4096,
+          128,
+          2,
+          1
+        ]
+      }
+    ],
+    "evidence": {
+      "task": "audio-meter: enable gain and match the approved green meter",
+      "contract": "320c9f3940972d5639e34618452fc0120f3ea09fda2bba5366a131e0de775dc4",
+      "candidate": "88d7c8a6777a5c31446f390b4394f5cf030919bd57790abe1bfec33dcdcfda8f",
+      "judge": "pass:88d7c8a6777a5c31446f390b4394f5cf030919bd57790abe1bfec33dcdcfda8f",
+      "human": "accepted:88d7c8a6777a5c31446f390b4394f5cf030919bd57790abe1bfec33dcdcfda8f"
+    },
+    "links": {
+      "task": "320c9f3940972d5639e34618452fc0120f3ea09fda2bba5366a131e0de775dc4",
+      "contract": "2ea53578931839a69c5cc208b17fb6e2b55a2d512ee33044f5caab17dd8ebf94",
+      "candidate": "dace5432b0de5e46dfedef0bb9db3c74230c4ce370850236a67a7416a80b8888",
+      "judge": "680f34ddd89e26a3ddc1631c8f823591dbf3d427ec9c810a80562bf39b102ce7",
+      "human": "09bcf9f4d0d9fc2ec94c0d812a3ddbfe3773717b2887cf307e84b082bf39e9a2"
+    },
+    "required_provider": "fixture"
+  },
+  "old": {
+    "identity": {
+      "call_id": "first",
+      "unit_id": "mix",
+      "model": "fixture",
+      "provider": "openrouter",
+      "endpoint": "https://offline.invalid",
+      "role": "coder",
+      "effort": "",
+      "temperature_mode": "zero",
+      "prompt_sha256": "2f907a6de331cc77376c52e70ba55765a30be18cd9bc69587585fbb71b80de1d",
+      "output_limit": 32
+    },
+    "reply": {
+      "text": "gain=1",
+      "input_tokens": 3,
+      "output_tokens": 6,
+      "response_id": "receipt-1",
+      "model": "fixture"
+    }
+  },
+  "current": {
+    "identity": {
+      "call_id": "first",
+      "unit_id": "mix",
+      "model": "fixture",
+      "provider": "openrouter",
+      "endpoint": "https://offline.invalid",
+      "role": "coder",
+      "effort": "",
+      "temperature_mode": "zero",
+      "prompt_sha256": "2f907a6de331cc77376c52e70ba55765a30be18cd9bc69587585fbb71b80de1d",
+      "output_limit": 32,
+      "upstream_provider": ""
+    },
+    "reply": {
+      "text": "gain=1",
+      "input_tokens": 3,
+      "output_tokens": 6,
+      "response_id": "receipt-1",
+      "model": "fixture"
+    }
+  },
+  "future": {
+    "identity": {
+      "call_id": "first",
+      "unit_id": "mix",
+      "model": "fixture",
+      "provider": "openrouter",
+      "endpoint": "https://offline.invalid",
+      "role": "coder",
+      "effort": "",
+      "temperature_mode": "zero",
+      "prompt_sha256": "2f907a6de331cc77376c52e70ba55765a30be18cd9bc69587585fbb71b80de1d",
+      "output_limit": 32,
+      "upstream_provider": ""
+    },
+    "reply": {
+      "text": "gain=1",
+      "input_tokens": 3,
+      "output_tokens": 6,
+      "response_id": "receipt-1",
+      "model": "fixture"
+    },
+    "format_version": 999
+  },
+  "truncated": "{\"identity\":",
+  "faults": {
+    "malformed": "held",
+    "depleted": "blocked",
+    "corrupt": "reject",
+    "stale": "operational",
+    "forged": "reject",
+    "overlap": "reject"
+  }
+}

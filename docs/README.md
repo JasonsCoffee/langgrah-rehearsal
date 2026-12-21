@@ -26,6 +26,8 @@ maps them to all twelve decisions and 41 engineering criteria. Both documents ar
 [Implementation roadmap](implementation-roadmap.md) sequences all ten milestones,
 from source preservation through the end-to-end production rehearsal.
 
+The [storage compatibility matrix](storage-compatibility.md) records the offline M01 checks and limits.
+
 ## Scope
 
 This is a **general frame for AI coding**, not a pipeline for one game. The core —

@@ -80,6 +80,11 @@ server checks graph availability; it does not provision a target or start coding
 and Superpowers skills alone leave the generic implementation loop available.
 Skip this step for framework-only development and the isolated demo.
 
+For the offline M01 gate, see the [storage compatibility matrix](docs/storage-compatibility.md).
+Run `uv run pytest -q tests/test_framework_compatibility.py` after installing
+the pinned dependencies. Keep the reference checkout clean and use a fresh
+private directory outside it for each replay.
+
 1. In a trusted framework checkout, select the target's existing planning
    worktree. This is usually its Harness, the directory **containing**
    `openspec/changes`. Keep the framework and Unity verification host separate.

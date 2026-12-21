@@ -6,6 +6,11 @@ with `uv sync --frozen` after moving a checkout.
 
 ## Status
 
+**M01 offline reference.** Use the [storage compatibility matrix](docs/storage-compatibility.md)
+for the frozen d7a76f5 replay and copy-only recovery limits. The historical live
+checkpoint below remains separate. D-30 through D-32 govern spending and recovery.
+Pending policy proposals confer no new authority.
+
 **2026-12-15 · Tested framework revision `0835b0d`.** This revision includes
 the consolidated model backends, subscription coder and Unity CLI transport.
 Check the checkout before relying on these capabilities. Earlier branches may
