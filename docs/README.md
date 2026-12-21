@@ -19,6 +19,10 @@ execution remains governed by the adopted specifications below.
 cover the seven Section 4 problems and three cross-cutting gaps. These are
 approved criteria for future changes.
 
+[Framework capabilities](framework-capabilities.md) define the target behavior
+and acceptance scenarios for each subsystem. The [traceability matrix](requirements-traceability.md)
+maps them to all twelve decisions and 41 engineering criteria. Both documents are approved.
+
 ## Scope
 
 This is a **general frame for AI coding**, not a pipeline for one game. The core —
