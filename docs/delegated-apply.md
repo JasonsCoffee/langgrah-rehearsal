@@ -320,3 +320,90 @@ dispatch. Additional originals default to withheld. Missing required access
 stops the send. The authority gate still checks the complete outgoing bytes.
 When several tests fail together, prefix each assertion with the exact test
 name followed by a colon and space. Ambiguous messages require attribution.
+
+
+## Shared execution ledger (M03)
+
+The trusted host creates a BudgetLedger per run on the same private state root for all shared parents. After begin_cycle and before the first paid request, bind the complete allocation path, every initial unit and a request bound. Use stable unique identifiers for scopes. Resolve limits, ceilings, owner proofs and provider telemetry outside worker control. Keep the normal production authority and lease gates. A run without enrollment retains legacy single-run accounting and cannot prove shared headroom.
+
+```python
+path = ["provider/sub", "project/demo", "milestone/m", "feature/one", "contract/one"]
+limits = {k: dict(input=500000, output=100000, calls=30)
+          for k in path + ["unit/A", "request"]}
+budget.enroll(path, limits)
+budget.protect_final(30000, 100, judge_calls=3)
+view = budget.report(forecast={"input": (150000, 220000, 250000)})
+```
+
+Use a Coder output request of at most 50,000 tokens. Include framing in input estimates. Keep D-32 authorization for backends without enforceable bounds. The feature view with 180,000 actual, 40,000 active and 50,000 unknown input shows 230,000 remaining (46% internal), 30,000 protected and 200,000 spendable. Expected, conservative and maximum shortages are 0, 20,000 and 50,000. Check each parent, contract, unit and request too. Estimates cannot grant capacity. Supply assumptions and leave an unknown maximum as None. Provider quota and reset time are separate optional host readings. Missing values remain unavailable. Cost per accepted feature includes rejected usage and needs a positive verified acceptance count. Supply optional metrics from matched workload evidence in consistent source units only.
+
+Use ModelCalls for dispatch. Preserve its operation identity and evidence. After interruption stop concurrent work, acquire the matching RunLease and call budget.recover(lease). Missing or ambiguous evidence keeps the full reservation. Use settle with the original request binding, proof reference, actor, actual counts and authenticated owner callback for unresolved outcomes. Never store credentials in these fields. Stop on conflicting evidence. Accounting alone cannot restart an executor or authorize a replacement.
+
+Use extend for one feature bound or transfer to move unused capacity to a sibling feature in the same milestone. Authenticate the full proposed grant including key, actor, run, contract, resource, previous head and before/after bounds. Replays use the same key and evidence. Reauthorize every Antigravity limit extension in order on reconnect. Existing token and cycle recovery remains separately gated. No production renewal is enabled.
+
+
+### Direct reservations and owner settlement
+
+When a trusted host calls `budget.reserve` directly on an enrolled run, omitting `binding` or passing the empty string creates a durable accounting identifier. Explicit nonblank strings retain their exact spelling. Whitespace alone and non-string values are invalid. Continue using ModelCalls for model dispatch so the binding covers the backend and payload.
+
+After leased recovery, look up the original operation in the same run, even if the contract has advanced. For example, suppose the owner has independently verified that operation `lost` consumed 5 input tokens and 1 output token.
+
+```python
+binding = budget.request_binding("lost")
+budget.settle("lost", binding=binding, actor=owner_id, proof=receipt_ref,
+              outcome="accepted", input_tokens=5, output_tokens=1,
+              authorize=verify_owner_and_receipt)
+```
+
+The trusted callback must authenticate the current owner and verify the receipt against the original operation and counts. Lookup only identifies the reservation. It cannot prove dispatch, usage or authority. Keep bindings private. Repeating the same verified settlement leaves the charge unchanged. A conflict requires review.
+
+
+## Resume a delegated run
+
+Use `uv run python -m unity_coder.delegated_apply resume --root <target> --change <change>`
+from the trusted environment. A launcher can invoke this bounded command outside the
+chat session. It needs the original installed host, pending task mapping, run lease,
+verified contract and frozen inputs. A checkpoint yields control to the launcher.
+A wait needs the reported actor to resolve the cause. Only pass exits zero. Status
+reads never start the worker. No daemon is installed.
+
+The host reconstructs the original services. Before attaching an integration handle,
+compare the private run record, repository, base, candidate tree and input hashes.
+Use `WorkspaceManager.recover_integration` only with evidence of a clean checkpoint.
+Retain the old registration. If edits may be missing or the checkout conflicts,
+ask the owner to recover the original files and verify the candidate. Do not prune.
+Supply `resume_resources` from live memory and storage observations and a session
+check against process identity, project, request and completion receipt. Report idle
+only after reconciling the previous verifier. Leave foreign sessions alone. A queued
+stage stays on disk for a later tick. Reconcile ambiguous effects before retry.
+
+For new paid work use `provider_routing.select` with trusted capability, access,
+risk, effort, subscription and current quota evidence. Prefer a sufficient local
+deterministic tool. Otherwise use the lowest sufficient approved cost rank in
+policy order. Record why higher capacity is necessary. Supply the Coder model
+when choosing a separate Judge. Bind each selected client with `bind_route`,
+a fresh observation callback and a short non-sensitive decision reason. Use
+non-secret quota source labels. The private route record includes forecast input
+and output, model, effort, destination digest and quota percentage. A standard
+rank-one subscription with 80 percent observed quota is eligible only with
+applicable grants and a hard cap or explicit D-32 dispatch consent. Keep credit
+overages off and Coder output at or below 50,000. Check remaining ledger capacity
+separately, protecting final review.
+
+- Missing approval or changed destination, scope or quota stops the send. The
+  owner must restore authorization or explicitly select an eligible subscription
+  for new work. Wait for quota refresh if none qualifies. No automatic fallback.
+- For unknown results retain the reservation. The owner supplies the original
+  binding, receipt and attributed usage or proof of non-dispatch to ledger
+  settlement. Missing historical identity needs evidence review. A settlement
+  does not authorize execution. Operational recovery also needs a matching
+  `Recovery` with evidence hashes and an independent owner authorization check.
+- For a settled rejection the owner may explicitly call `replace_rejected`
+  through the host with a fresh request ID, identical approved inputs and a
+  one-use grant. The read-only authorization callback must verify the actor,
+  candidate, contract, evidence and both IDs against current permission on each
+  check. Inspect a consumed claim without a receipt before any further action.
+  Retain the first charge. Recheck the resulting candidate through normal gates.
+- At a budget stop use the existing authorized extension or abandonment protocol.
+  Never roll over a production allowance or infer replacement permission from a
+  timeout. Changed candidates require fresh review and human acceptance.

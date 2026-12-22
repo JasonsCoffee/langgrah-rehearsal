@@ -16,6 +16,7 @@ def invoke_local(boundary: ArchitectBoundary, executor: ProductionExecutor) -> d
     if (boundary.run_id != executor.run_id or boundary.contract.sha256 != executor.contract.sha256
         or boundary.state_root.resolve() != executor.root.resolve()):
         raise ValueError("Architect invocation differs from executor identity")
+    executor.validate_entry()
     report = boundary.observe()
     action = report["next_action"]
     if action == "ended" and executor.resuming_operational(report["result"]):
@@ -28,6 +29,33 @@ def invoke_local(boundary: ArchitectBoundary, executor: ProductionExecutor) -> d
     graph.invoke({"run_id":executor.run_id,"contract_sha256":executor.contract.sha256},
                  config={"configurable":{"executor":executor},"recursion_limit":100})
     return boundary.observe()
+
+
+def resume_local(boundary: ArchitectBoundary, executor: ProductionExecutor, *,
+                 authorize, limit: int = 32) -> dict[str, object]:
+    """Bounded host operation. Observation alone never enters this path."""
+    from .core.resume import run_worker, waiting
+    from .core.transitions import ArchiveConflict
+    if (boundary.run_id != executor.run_id or boundary.contract.sha256 != executor.contract.sha256
+            or boundary.state_root.resolve() != executor.root.resolve()):
+        return waiting("Reopen the original run and contract")
+    try:
+        executor.validate_entry(resume=True)
+    except ArchiveConflict:
+        return waiting("Reconcile the stopped result and archive")
+    except (ValueError, OSError):
+        return waiting("Check original checkpoint, stop decision and retirement evidence")
+    try:
+        observation = boundary.observe()
+        if observation["next_action"] in ("repair", "rework", "finalize") and executor.stage() == "ended":
+            if authorize("review") is not True:
+                return waiting("Revalidate review authority", "owner")
+            executor.resume_review()
+    except ArchiveConflict:
+        return waiting("Reconcile the stopped result and archive")
+    return run_worker(executor, authorize=authorize, limit=limit,
+                      resources=getattr(executor.services, "resume_resources", None),
+                      recovery=getattr(executor.services, "recovery", None))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -60,7 +88,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             for path in [*args.previous, args.contract]:
                 contract = load_contract(confined_path(args.root, path).read_bytes(), args.root, rules, previous=contract)
             assert contract is not None
-            output = ArchitectBoundary(args.root, args.state_root, args.run_id, contract, context).observe()
+            output = ArchitectBoundary(args.root, args.state_root, args.run_id, contract, context, read_only=True).observe()
         print(json.dumps(output, sort_keys=True))
         return 0
     except (ValueError, OSError, UnicodeError):

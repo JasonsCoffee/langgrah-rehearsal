@@ -121,7 +121,7 @@ def discover_context(root: Path, instructions: Mapping[str, object], *,
 
 class ArchitectBoundary:
     def __init__(self, planning_root: Path, state_root: Path, run_id: str,
-                 contract: Contract, context: PlanningContext) -> None:
+                 contract: Contract, context: PlanningContext, *, read_only: bool = False) -> None:
         self.planning_root, self.state_root = planning_root, state_root
         self.run_id, self.contract, self.context = run_id, contract, context
         self.prefix = run_prefix(run_id)
@@ -131,6 +131,10 @@ class ArchitectBoundary:
             raise ValueError("Contract references an undiscovered planning task")
         identity = {"format_version": 1, "run_id": run_id, "contract_version": contract.contract_version,
                     "contract_sha256": contract.sha256, "context": context.to_dict()}
+        if read_only:
+            if self._read("invocation") != identity:
+                raise ValueError("No matching invocation to observe")
+            return
         with file_guard(state_root, self.prefix + "/boundary.guard"):
             path = confined_path(state_root, self.prefix + "/invocation.json")
             if path.exists() and json.loads(path.read_bytes()) != identity:
@@ -148,6 +152,15 @@ class ArchitectBoundary:
             raise ValueError("Run or contract identity mismatch")
 
     def observe(self) -> dict[str, object]:
+        # A writer can publish progress while we read a terminal or review receipt.
+        for _ in range(2):
+            before = self._read("result"), self._read("review")
+            report = self._observe()
+            if before == (self._read("result"), self._read("review")):
+                return report
+        raise ValueError("Observation changed during read; retry status")
+
+    def _observe(self) -> dict[str, object]:
         self.context.validate(self.planning_root)
         progress = ProgressStore(self.state_root, self.run_id, contract_version=self.contract.contract_version,
                                  contract_sha256=self.contract.sha256).status()

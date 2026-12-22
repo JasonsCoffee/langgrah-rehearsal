@@ -171,7 +171,7 @@ def installed_host() -> Host:
     return provider.load()
 
 
-def dispatch(root: Path, change: str, host: Host | None = None) -> dict[str, object]:
+def dispatch(root: Path, change: str, host: Host | None = None, *, resume: bool = False) -> dict[str, object]:
     root = _target(root)
     raw = instructions(root, change)
     context = discover_context(root, raw, sources={})
@@ -186,11 +186,21 @@ def dispatch(root: Path, change: str, host: Host | None = None) -> dict[str, obj
         mapped = {link.task_ref for link in boundary.contract.task_links}
         if not mapped or not mapped <= pending:
             raise ApplyBlocked("Expected pending task mappings")
+        # Validate the saved decision before consuming even the durable Apply grant.
+        executor.validate_entry(resume=resume)
         # Installed production hosts must bind explicit run authority. A directly
         # injected local host remains the trusted offline integration seam.
         gate = getattr(executor.services, "authority", None)
         workers = getattr(executor.services, "workers", None)
         clients = [getattr(workers, name, None) for name in ("coder", "judge_calls")]
+        if resume and any(client is not None for client in clients):
+            if any(not getattr(client, "route", None) for client in clients if client is not None):
+                raise ApplyBlocked("Bind current subscription routes before paid recovery")
+            if not getattr(executor.services, "resume_resources", None):
+                raise ApplyBlocked("Supply trusted verifier resource observations")
+            coder, judge = clients
+            if coder and judge and coder.client.config.model == judge.client.config.model:
+                raise ApplyBlocked("Independent Judge required")
         if gate is None and (host is None or any(client is not None for client in clients)):
             raise ApplyBlocked("Installed host lacks production authority")
         if gate is not None:
@@ -204,13 +214,23 @@ def dispatch(root: Path, change: str, host: Host | None = None) -> dict[str, obj
                 raise ApplyBlocked("Host authority identity differs")
             gate.require(Request("engine", "*", "apply", change, executor.run_id),
                          operation_id=change, identity=executor.contract.sha256, consume=True, durable=True)
+        if resume:
+            from .cli import resume_local
+            def authorize(stage: str) -> bool:
+                context.validate(root)
+                if gate is None:
+                    return host is not None
+                gate.require(Request("engine", "*", "apply", change, executor.run_id),
+                             operation_id=change, identity=executor.contract.sha256, replay=True)
+                return gate.status("*") == "active"
+            return resume_local(boundary, executor, authorize=authorize)
         return invoke_local(boundary, executor)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="operation", required=True)
-    for name in ("configure", "apply", "verify"):
+    for name in ("configure", "apply", "verify", "resume"):
         command = commands.add_parser(name)
         command.add_argument("--root", type=Path, required=True)
         if name == "verify":
@@ -233,6 +253,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(report, sort_keys=True))
             return 0
         step = "OpenSpec readiness or trusted host dispatch"
+        if args.operation == "resume":
+            from .core.resume import waiting
+            try:
+                result = dispatch(args.root, args.change, resume=True)
+            except (ApplyBlocked, ValueError, OSError, RuntimeError):
+                result = waiting("Verify installed host, run identity, stop decision, retirement evidence and authority")
+            print(json.dumps(result, sort_keys=True))
+            return 0 if result.get("outcome") == "pass" else 2
         report = dispatch(args.root, args.change)
         print(json.dumps(report, sort_keys=True))
         result = report.get("result")

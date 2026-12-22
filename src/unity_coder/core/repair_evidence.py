@@ -134,3 +134,21 @@ def project(archive: Archive, refs: Sequence[dict], uid: str, contract: str,
         result.append(dict(item, scope=item["scope"][uid], evidence=public_refs,
                            defect_class=item["classes"][uid]))
     return result
+
+
+def repair_target(kind: str, owner: str | None, *, frozen: bool) -> str:
+    if kind == "ambiguous":
+        return "judge"
+    if kind == "infrastructure":
+        return "operations"
+    if owner and (kind in ("implementation", "asset") or (kind == "test" and not frozen)):
+        return owner
+    return "architect"
+
+
+def repair_scope(uid: str, owners: Sequence[str], primary: Sequence[str],
+                 expanded: Sequence[str], reason: str) -> tuple[str, ...]:
+    """Inputs must already be filtered by archive access and ownership policy."""
+    if not uid or uid not in owners or (expanded and not reason.strip()):
+        raise ValueError("Missing repair assignment or reason for expansion")
+    return tuple(dict.fromkeys((*primary, *expanded)))

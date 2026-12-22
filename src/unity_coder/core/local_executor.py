@@ -1,6 +1,7 @@
 """Local composition: isolated coding, sequential verification, bounded repairs."""
 
 from collections.abc import Callable, Mapping
+from .resume import Resources, Recovery
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
@@ -25,7 +26,8 @@ from .integration import invalidate_dependents
 from .executor import StepResult
 from .loop_control import Attempt, Observation, RetryPolicy, RetryState
 from .ownership import confined_path, portable_path
-from .repair_evidence import Archive, PreparationFeedback, identity, project, record
+from .repair_evidence import (Archive, PreparationFeedback, identity, project, record,
+                              repair_scope, repair_target)
 from .review import ReviewGate, ReviewPackage
 from .review_policy import Question, plan as review_plan, followup, triage, escalation
 from .storage import atomic_write, file_guard
@@ -81,7 +83,10 @@ class LocalExecutionServices:
                  repair_materials: Callable[[str, str, object], tuple[dict, ...]] | None = None,
                  repair_access: Callable[[str], set[str]] | None = None,
                  review_routes: Mapping[str, tuple[str, str]] | None = None,
-                 review_package: Callable[[VerificationRequest], ReviewPackage] | None = None) -> None:
+                 review_package: Callable[[VerificationRequest], ReviewPackage] | None = None,
+                 resume_resources: Callable[[], Resources] | None = None,
+                 recovery: Recovery | None = None) -> None:
+        self.resume_resources, self.recovery = resume_resources, recovery
         self.manager, self.integration, self.budget = manager, integration, budget
         self.workers, self.verifier, self.review, self.preflight = workers, verify, review, preflight
         self.contract, self.root = manager.contract, budget.root
@@ -415,7 +420,17 @@ class LocalExecutionServices:
             return feedback
         findings = project(self.archive, refs, uid, self.contract.sha256,
                            self.repair_access(uid) if self.repair_access else set())
-        if plan["stage"] == "test_authoring":
+        authoring = plan["stage"] == "test_authoring"
+        for finding in findings:
+            kind = finding["defect_class"]
+            if kind == "implementation" and finding["gate"] in ("preparation", "setup"):
+                kind = "test"
+            if repair_target(kind, uid, frozen=not authoring) != uid:
+                raise ValueError("Repair requires independent review or planning")
+            scope = repair_scope(uid, tuple(finding["classes"]), finding["scope"], (), "")
+            if not set(scope) <= set(self.tdd.units[uid].owns):
+                raise ValueError("Repair exceeds approved unit scope")
+        if authoring:
             return PreparationFeedback(feedback, findings)
         return json.dumps({"findings":findings}, sort_keys=True)
 
@@ -548,6 +563,9 @@ class LocalExecutionServices:
         patches = {u:{p:bytes.fromhex(v) if v is not None else None for p,v in files.items()}
                    for u,files in self.state["patches"].items()}
         self._check_cancel()
+        if self.resume_resources and not (previous and 'result' in previous):
+            if not self.resume_resources().ready():
+                raise ValueError("Reconcile verifier resources before dispatch")
         self.active_verification = revision
         prior_activity=dict(self.activity)
         self.activity.update({u:'verifying' for u in self.state['group']})

@@ -8,6 +8,7 @@ import re
 
 from .architect_boundary import PlanningContext
 from .budget import BudgetLedger
+from .execution_ledger import locked
 from .contracts import Contract
 from .journal import run_prefix
 from .lifecycle import RunLease
@@ -76,7 +77,7 @@ def recover_abandoned_run(planning_root: Path, state_root: Path, run_id: str,
     intent_path = prefix+'/recoveries/'+grant.recovery_id+'.json'
     # Match the normal boundary -> budget lock order. No worker or model callback
     # executes under these guards, and the run lease excludes another driver.
-    with file_guard(state_root,prefix+'/boundary.guard'), file_guard(state_root,budget.guard):
+    with file_guard(state_root,prefix+'/boundary.guard'), locked(budget):
         path = confined_path(state_root,intent_path)
         if path.exists():
             intent = json.loads(path.read_bytes())
@@ -188,7 +189,10 @@ def recover_abandoned_run(planning_root: Path, state_root: Path, run_id: str,
         atomic_write(state_root,prefix+'/invocation.json',json.dumps(identity,sort_keys=True).encode())
         # Publish the amended ledger last: until then the original dispatch stop
         # remains effective. One atomic write preserves calls and adds cycle N+1.
-        atomic_write(state_root,budget.path,json.dumps(intent['budget_after'],sort_keys=True).encode())
+        if "shared" in ledger:
+            budget._save(intent["budget_after"])
+        else:
+            atomic_write(state_root,budget.path,json.dumps(intent['budget_after'],sort_keys=True).encode())
         budget.limits = list(intent['budget_after']['limits'])
         intent['state'] = 'complete'
         atomic_write(state_root,intent_path,json.dumps(intent,sort_keys=True).encode())

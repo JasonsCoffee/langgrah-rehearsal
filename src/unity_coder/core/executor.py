@@ -16,12 +16,7 @@ from .lifecycle import RunLease
 from .ownership import confined_path
 from .progress import ProgressStore
 from .storage import atomic_write, file_guard
-
-
-STAGES = ("prepare", "red", "code", "verify", "refactor", "final_verify", "review", "finalize", "repair", "rework")
-TRANSITIONS = {"prepare": {"prepare", "red"}, "red": {"prepare", "code"}, "code": {"code", "verify"},
-               "verify": {"code", "refactor"}, "refactor": {"final_verify"},
-               "final_verify": {"code", "review"}, "review": set(), "finalize": set(), "repair":{"code"}, "rework":set()}
+from .transitions import ArchiveConflict, REVIEW_STAGES, STAGES, TRANSITIONS, archive_name, classify, issue
 
 
 @dataclass(frozen=True)
@@ -59,7 +54,11 @@ class ProductionExecutor:
             return {"format_version":1, "run_id":self.run_id, "contract_version":self.contract.contract_version,
                     "contract_sha256":self.contract.sha256, "stage":"prepare", "steps":[], "pending":None}
         state = json.loads(path.read_bytes())
-        self._identity(state)
+        status = classify(state, path.parent, self.run_id, self.contract)
+        if status == "archive-conflict":
+            raise ArchiveConflict("Reconcile the stopped result and archive")
+        if status != "current":
+            raise ValueError("Reconcile checkpoint identity, transition decision and result evidence")
         return state
 
     def _identity(self, value: Mapping[str, object]) -> None:
@@ -70,6 +69,15 @@ class ProductionExecutor:
 
     def _write(self, state: Mapping[str, object]) -> None:
         atomic_write(self.root, self.path, json.dumps(state, sort_keys=True).encode())
+
+    def validate_entry(self, *, resume: bool = False) -> None:
+        """Read the original checkpoint before any caller consumes authority."""
+        self.lease.assert_held()
+        if resume and not confined_path(self.root, self.path).is_file():
+            raise ValueError("Restore the original checkpoint")
+        state = self._read()
+        if state["stage"] == "ended":
+            self.outcome()
 
     def stage(self) -> str:
         self.lease.assert_held()
@@ -146,6 +154,23 @@ class ProductionExecutor:
                 or request.get("run_id") != self.run_id):
                 raise ValueError("Finalization lacks matching human acceptance")
 
+    def _retire(self, state: dict) -> None:
+        """Publish the prior stop once. Each intermediate state remains recoverable."""
+        previous = state["retire_result"]
+        archive = self.prefix + "/" + archive_name(self.contract.contract_version, len(state["steps"]))
+        if not confined_path(self.root, archive).exists():
+            atomic_write(self.root, archive, json.dumps(previous, sort_keys=True).encode())
+        self.lease.assert_held()
+        if self._read() != state:
+            raise ValueError("Checkpoint changed during retirement")
+        active = confined_path(self.root, self.prefix + "/result.json")
+        if active.exists():
+            if json.loads(active.read_bytes()) != previous:
+                raise ValueError("Result changed during explicit resume")
+            active.unlink()
+        state.pop("retire_result")
+        self._write(state)
+
     def advance(self, expected_stage: str) -> StepResult:
         self.lease.assert_held()
         with file_guard(self.root, self.prefix + "/executor.guard"):
@@ -153,30 +178,24 @@ class ProductionExecutor:
             stage = str(state["stage"])
             if stage != expected_stage or stage not in STAGES:
                 raise ValueError("Stale executor stage")
-            if state.get("retire_result") is not None:
-                previous = state["retire_result"]
-                archive = self.prefix + f"/resumed-results/step{len(state['steps'])}.json"
-                atomic_write(self.root,archive,json.dumps(previous,sort_keys=True).encode())
-                active = confined_path(self.root,self.prefix + "/result.json")
-                if active.exists():
-                    if json.loads(active.read_bytes()) != previous:
-                        raise ValueError("Result changed during explicit resume")
-                    active.unlink()
-                state.pop("retire_result")
-                self._write(state)
+            if "retire_result" in state:
+                self._retire(state)
             self.budget.begin_cycle(self.contract.contract_version, self.contract.sha256,
                                    {u.id:self.contract.lineage_for(u.id) for u in self.contract.units})
             operation = f"v{self.contract.contract_version}-step{len(state['steps']) + 1}-{stage}"
-            if state["pending"] is None:
+            fresh = state["pending"] is None
+            if fresh:
                 state["pending"] = operation
                 self._write(state)
-                with self._observe(stage):
-                    report = self.services.step(stage, operation)
-            else:
-                if state["pending"] != operation:
-                    raise ValueError("Pending step identity changed")
-                with self._observe(stage):
-                    report = self.services.reconcile(stage, operation)
+            elif state["pending"] != operation:
+                raise ValueError("Pending step identity changed")
+            self.lease.assert_held()
+            if state != self._read():
+                raise ValueError("Checkpoint changed before service entry")
+            with self._observe(stage):
+                service = self.services.step if fresh else self.services.reconcile
+                report = service(stage, operation)
+            self.lease.assert_held()
             if report.next_stage == "ended":
                 if report.result is None:
                     raise ValueError("Ended stage requires structured outcome")
@@ -203,6 +222,14 @@ class ProductionExecutor:
         self._validate_terminal(last["result"], last["stage"])
         return str(last["result"]["outcome"])
 
+    def _recheck_stop(self, state: dict) -> None:
+        """Revalidate the stopped operation after callbacks under the executor guard."""
+        self.lease.assert_held()
+        if self._read() != state:
+            raise ValueError("Stopped checkpoint changed during authorization")
+        last = state["steps"][-1]
+        self._validate_terminal(last["result"], last["stage"])
+
     def resume_review(self) -> None:
         """Consume an already authenticated review, never accept model approval."""
         self.lease.assert_held()
@@ -218,12 +245,13 @@ class ProductionExecutor:
                 or request.get("candidate_revision") != result.get("candidate_revision")
                 or not record.get("reviewer")):
                 raise ValueError("Review identity is stale or unauthenticated")
-            if getattr(self.services, "authority", None):
+            if getattr(self.services, "review", None) is not None or getattr(self.services, "authority", None):
                 self.services.review.check_scope(record, complete=record.get("decision") == "accept")
-            next_stage = {"accept":"finalize","implementation":"repair","contract":"rework"}.get(record.get("decision"))
+            next_stage = REVIEW_STAGES.get(record.get("decision"))
             if next_stage is None:
                 raise ValueError("Pending review cannot resume execution")
-            state.update(stage=next_stage,pending=None,retire_result=result)
+            self._recheck_stop(state)
+            issue(self.root, self.prefix, state, next_stage, review=record)
             self._write(state)
 
     def resuming_operational(self, result: object) -> bool:
@@ -233,14 +261,15 @@ class ProductionExecutor:
         return (isinstance(result, dict) and result.get("outcome") == "operational"
                 and state.get("retire_result") == result and state["stage"] != "ended")
 
-    def resume_operational(self, *, reconcile: Callable[[], bool]) -> None:
+    def resume_operational(self, *, reconcile: Callable[[], bool], bounded: bool = False) -> None:
         """Explicit host recovery, retaining paid usage and completed stage history."""
         self.lease.assert_held()
         with file_guard(self.root,self.prefix + "/executor.guard"):
             state = self._read()
             if state["stage"] != "ended" or self.outcome() != "operational":
                 raise ValueError("Invocation is not an operational stop")
-            if not reconcile():
+            if reconcile() is not True:
                 raise ValueError("Operational effects and provider usage must be reconciled")
-            state.update(stage=state["steps"][-1]["stage"],pending=None,retire_result=state["steps"][-1]["result"])
+            self._recheck_stop(state)
+            issue(self.root, self.prefix, state, state["steps"][-1]["stage"], bounded=bounded)
             self._write(state)

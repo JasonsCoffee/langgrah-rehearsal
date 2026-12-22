@@ -1,0 +1,26 @@
+{
+  "late": {
+    "binding": "original",
+    "proof": "receipt-late",
+    "actor": "owner",
+    "outcome": "accepted",
+    "input_tokens": 11,
+    "output_tokens": 3
+  },
+  "absent": {
+    "binding": "original",
+    "proof": "receipt-absent",
+    "actor": "owner",
+    "outcome": "not_sent",
+    "input_tokens": 0,
+    "output_tokens": 0
+  },
+  "rejected": {
+    "binding": "original",
+    "proof": "receipt-rejected",
+    "actor": "owner",
+    "outcome": "rejected",
+    "input_tokens": 500001,
+    "output_tokens": 9
+  }
+}

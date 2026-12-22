@@ -103,3 +103,68 @@ corrupt or incompatible, stop and reconcile against preserved originals.
 The same applies to lost receipts, changed ownership, withdrawn authority
 and unrecognized commits. Preserve partial effects for inspection. Never
 infer a baseline from the latest mechanical snapshot or reset the checkout.
+
+
+## M03 shared accounting
+
+A trusted private state root holds `.agent/execution-ledger.json` version 1. Its checksum covers scopes, grants, run bindings, run states and any pending publication. The per-run `budget.json` with a shared binding is a projection. Count the authoritative data once. Checksum validation detects damage. Authorization still comes from the host.
+
+Use `execution_ledger.inspect_snapshot` on a private copy. Current, legacy, projection, unsupported and corrupt are inspection results only. An old run without a binding keeps its original single-run rules. Legacy totals may lack stage, provenance or dispatch evidence. Never enroll historical calls by guessing these fields. Preserve model receipts, original limit extensions and archived recovery evidence alongside the budget. No in-place migration is provided.
+
+A pending transition retains the prior projection hash and intended state. Stop writers and recover under the matching exclusive run lease. Only the exact before or after projection is eligible. Missing dispatch proof keeps the full hold. Divergent, incomplete, corrupt or newer records require review before further use. Preserve separate original and recovered copies and compare their hashes. For rollback use revision `127afdf` on an isolated pre-change copy for inspection only. Keep all new charges, holds, grants and revocations before reconciling forward. Never run the old writer against enrolled state.
+
+
+### Request bindings on existing holds
+
+New direct reservations store their accounting identity in the existing shared call binding field. Read it with `budget.request_binding(call_id)` under the original run. A later revision cannot reconstruct missing evidence. Lookup rejects unknown operations, unshared budgets and absent or blank bindings.
+
+An unresolved shared hold without a usable binding keeps its full exposure. The run reports waiting and blocks new dispatch, including previously reserved peers. Preserve the ledger, projection and receipts together for owner review. Never backfill an identity, infer zero consumption or start a replacement. This correction provides no historical migration. Unshared runs retain their original accounting rules.
+
+
+## M03 worker reconnect
+
+| Evidence | Read | Resume | Migration and retention |
+| --- | --- | --- | --- |
+| Executor v1 with matching run, contract, transitions and original effects | Yes | Only under a verified host and lease with current authority | Existing format, no conversion |
+| Executor v0 marker | Classification only | No | Archival only, preserve original bytes |
+| Future, truncated, inconsistent or foreign checkpoint | Diagnostic only | No | Preserve for inspection |
+| Verification journal completion with evidence hash | Check exact request, candidate and bytes | Reuse matching completion only | Legacy unpinned completion needs independent review before replay |
+| Reconciliation proof under the private run | Host audit | Requires current evidence checks and matching operation | Preserve with original operational result |
+
+Use inspect_checkpoint on private copies. Readability never grants execution, acceptance or delivery. Historical review evidence remains inspectable even when a host disappears. Keep the original immutable before and after references and resource history. No automatic migration is performed.
+
+
+### Private resume evidence
+
+| Record | Read support | Resume decision | Retention |
+| --- | --- | --- | --- |
+| Reconciled operation v1 | Host compares result, proof hashes and identity | Recheck current authority and exact operation | Preserve original evidence and retired result |
+| Subscription route v1 | Private decision, estimate and quota source | Changed decision blocks reuse for that operation | Preserve with the model receipt |
+| Replacement claim list with v1 entries | Inspect original and fresh IDs, actor, grant digest and evidence | A claim consumes permission even if interrupted before the send | Preserve both operations and reconcile charges separately |
+
+These are additive records. They do not change the executor format, migrate an
+old ledger or create a new contract cycle. Treat unreadable records as unresolved.
+
+
+### Stopped checkpoint transitions
+
+Paths below are relative to the private run. Copy the complete private state
+layout for inspection. Record versions are independent of contract_version.
+
+| Record or phase | Read support | Resume decision |
+| --- | --- | --- |
+| Executor v1 with no previous stop | Existing structural checks | Normal stage and authority checks |
+| Ended with its active result | Inspect original outcome | Only explicit authorized reconciliation or a matching human decision may select a successor |
+| transitions/<operation>.json v1 | The stopped step links its decision by SHA-256. The receipt binds run, cycle, contract digest, operation, candidate, result digest, successor and decision. | Validate the exact link and original evidence. A receipt alone cannot activate an ended checkpoint. |
+| Successor with retire_result | Active copy, identical archive or both | Publish a missing archive before removing the matching active copy. Clear the marker only after archival. |
+| Successor after marker removal | Exact archive and decision required | No stale active result. An already pending successor may have its own terminal result, subject to service reconciliation. |
+| Earlier retired step | Retain its linked decision snapshot and archive | Validate history independently of later human decisions |
+| Historical transition missing proof, unknown receipt version or conflicting copies | Preserve bytes for inspection | Wait for reconciliation. No inferred permissions or automatic conversion. |
+
+Cycle one retains resumed-results/step<index>.json. Later cycles use
+resumed-results/v<cycle>/step<index>.json to avoid reusing a step number.
+Keep operational proof and review material in the protected run store. A
+digest detects mismatches within trusted storage. The host must protect
+the records from unauthorized writes. For rollback, quiesce owned workers
+and preserve all decisions and accounting. Keep affected runs paused if
+the previous validator cannot enforce the same transition checks.

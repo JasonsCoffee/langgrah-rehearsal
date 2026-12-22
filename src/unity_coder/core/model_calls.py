@@ -2,7 +2,7 @@
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from .ai_models import ModelClient, ModelError, ModelReply
 from .authority import Authority, Denied, Request
 from .budget import BudgetLedger
@@ -33,6 +33,7 @@ class ModelCalls:
                  authority: Authority | None = None) -> None:
         if authority and (authority.run != run_id or authority.root.resolve() != budget.root.resolve()):
             raise Denied("Model authority belongs to a different run")
+        self.route: Callable[[int], dict] | None = None
         self.authority = authority
         client.validate_run(budget.root, run_id)
         self.client, self.budget = client, budget
@@ -40,14 +41,19 @@ class ModelCalls:
         if budget.path != run_prefix(run_id) + '/budget.json':
             raise ValueError('Model accounting must belong to the same run')
 
-    def generate(self, call_id: str, unit_id: str | None, prompt: str, *, max_output_tokens: int) -> ModelReply:
-        if not call_id or not prompt.strip():
-            raise ValueError('Valid call identity, prompt and output reservation required')
-        if unit_id is None and self.client.config.role != "judge":
-            raise ValueError("Only the Judge may request contract-wide review")
-        self.client.validate_output_limit(max_output_tokens)
-        token = sha256(call_id.encode()).hexdigest()
-        path = self.prefix + '/' + token + '.json'
+    @staticmethod
+    def _check_replacement(recheck: Callable[[], bool] | None) -> None:
+        if recheck is None:
+            return
+        try:
+            approved = recheck()
+        except Exception:
+            raise Denied("Replacement authority unavailable") from None
+        if approved is not True:
+            raise Denied("Replacement authority changed")
+
+    def identity(self, call_id: str, unit_id: str | None, prompt: str,
+                 max_output_tokens: int) -> tuple[dict, dict]:
         config = self.client.config
         identity = dict(call_id=call_id, unit_id=unit_id, model=config.model, provider=config.provider,
                         endpoint=config.base_url, role=config.role, effort=config.effort,
@@ -58,18 +64,36 @@ class ModelCalls:
         if set(backend_identity) & set(identity):
             raise ModelError('Backend identity cannot override paid-call identity')
         identity.update(backend_identity)
+        return identity, backend_identity
+
+    def generate(self, call_id: str, unit_id: str | None, prompt: str, *, max_output_tokens: int,
+                 stage: str = "", attempt: int | None = None,
+                 recheck: Callable[[], bool] | None = None) -> ModelReply:
+        if not call_id or not prompt.strip():
+            raise ValueError('Valid call identity, prompt and output reservation required')
+        if unit_id is None and self.client.config.role != "judge":
+            raise ValueError("Only the Judge may request contract-wide review")
+        self.client.validate_output_limit(max_output_tokens)
+        token = sha256(call_id.encode()).hexdigest()
+        path = self.prefix + '/' + token + '.json'
+        config = self.client.config
+        identity, backend_identity = self.identity(call_id, unit_id, prompt, max_output_tokens)
+        if recheck and not self.authority:
+            raise Denied("Missing replacement authority")
         with file_guard(self.budget.root, self.prefix + '/' + token + '.guard'):
             target = confined_path(self.budget.root, path)
             prior = json.loads(target.read_bytes()) if target.exists() else None
-            if prior and ({'upstream_provider':''} | prior['identity']) != identity:
+            if recheck is not None and prior is not None:
+                raise Denied("Replacement operation already exists")
+            if prior is not None and ({'upstream_provider':''} | prior['identity']) != identity:
                 raise ModelError('Paid call identity changed; no automatic replay')
             # UTF-8 byte count plus framing allowance is conservative for input
             # tokenization. Actual provider-reported usage remains authoritative.
             gate = self.authority
+            ledger = self.budget._read()
+            if (prior is None) != (call_id not in ledger["calls"]):
+                raise ModelError("Existing reservation requires reconciliation")
             if gate:
-                ledger = self.budget._read()
-                if (prior is None) != (call_id not in ledger["calls"]):
-                    raise ModelError("Existing reservation requires reconciliation")
                 current = ledger["cycles"]
                 if not current or current[str(len(current))]["sha256"] != gate.revision:
                     raise Denied("Stale contract authority")
@@ -78,15 +102,34 @@ class ModelCalls:
                 gate.check_payload(req, prompt)
                 binding = json.dumps(identity, sort_keys=True)
                 gate.require(req, operation_id=call_id, identity=binding, replay=prior is not None)
+            route = self.route
+            estimate = self.client.reserve_input(prompt)
             if prior is None:
+                if route:
+                    if gate is None or "shared" not in ledger:
+                        raise Denied("Subscription requires shared accounting and authority")
+                    decision = route(max_output_tokens)
+                    record = dict(decision, operation=token, input=estimate, output=max_output_tokens)
+                    audit = self.prefix.rsplit("/", 1)[0] + "/routes/" + token + ".json"
+                    target_record = confined_path(self.budget.root, audit)
+                    if target_record.exists():
+                        if json.loads(target_record.read_bytes()) != record:
+                            raise Denied("Existing route changed")
+                    else:
+                        atomic_write(self.budget.root, audit, json.dumps(record, sort_keys=True).encode())
+                self._check_replacement(recheck)
                 self.client.before_dispatch()
-            self.budget.reserve(call_id, unit_id, self.client.reserve_input(prompt), max_output_tokens,
-                                role=config.role)
-            if prior:
+            self.budget.reserve(call_id, unit_id, estimate, max_output_tokens,
+                                role=config.role, binding=sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest(),
+                                stage=stage or call_id, attempt=attempt,
+                                authority=gate.path if gate else "")
+            if prior is not None:
                 if 'reply' not in prior:
                     failure = prior.get('failure',{})
                     if all(type(failure.get(k)) is int and failure[k]>=0 for k in ('input_tokens','output_tokens')):
-                        self.budget.reconcile(call_id,failure['input_tokens'],failure['output_tokens'])
+                        self.budget.reconcile(call_id,failure['input_tokens'],failure['output_tokens'],outcome="rejected")
+                    else:
+                        self.budget.uncertain(call_id)
                     raise ModelError('Pending paid call requires reconciliation; usage remains reserved')
                 reply = ModelReply(**prior['reply'])
             else:
@@ -97,13 +140,17 @@ class ModelCalls:
                                 or self.client.destination() != req.destination
                                 or self.client.request_identity() != backend_identity):
                             raise Denied("Provider changed after reservation")
+                        self._check_replacement(recheck)
+                        if self.route is not route or (route and route(max_output_tokens) != decision):
+                            raise Denied("Subscription changed after admission")
                         gate.check_payload(req, prompt)
                         gate.require(req, operation_id=call_id, identity=binding, consume=True)
                     except Denied:
                         # The receipt guard is held and this path has not called
                         # the transport. No earlier unknown receipt may be released.
-                        self.budget.reconcile(call_id, 0, 0)
+                        self.budget.reconcile(call_id, 0, 0, outcome="not_sent")
                         raise
+                self.budget.dispatch(call_id)
                 atomic_write(self.budget.root, path, json.dumps({'identity':identity}).encode())
                 try:
                     reply = self.client.generate_operation(call_id, prompt, max_output_tokens=max_output_tokens)
@@ -111,7 +158,9 @@ class ModelCalls:
                     atomic_write(self.budget.root,path,json.dumps({'identity':identity,'failure':error.diagnostics}).encode())
                     failure = error.diagnostics
                     if all(type(failure.get(k)) is int and failure[k]>=0 for k in ('input_tokens','output_tokens')):
-                        self.budget.reconcile(call_id,failure['input_tokens'],failure['output_tokens'])
+                        self.budget.reconcile(call_id,failure['input_tokens'],failure['output_tokens'],outcome="rejected")
+                    else:
+                        self.budget.uncertain(call_id)
                     raise
                 atomic_write(self.budget.root, path, json.dumps({'identity':identity,'reply':asdict(reply)}).encode())
             self.budget.reconcile(call_id, reply.input_tokens, reply.output_tokens)

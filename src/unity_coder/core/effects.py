@@ -81,7 +81,11 @@ class DurableEffects:
 
     def resolve_apply(self, name: str, record: dict, head: str) -> str:
         if record.get('after'):
-            return record['after']
+            after = record['after']
+            if self.tree(after) != record['expected']:
+                raise ValueError("Completed apply tree changed")
+            git(self.integration.path, "merge-base", "--is-ancestor", record["before"], after)
+            return after
         if head==record['before']:return head
         parents=git(self.integration.path,'rev-list','--parents','-n','1',head).decode().split()
         if parents!=[head,record['before']] or self.tree(head)!=record['expected']:

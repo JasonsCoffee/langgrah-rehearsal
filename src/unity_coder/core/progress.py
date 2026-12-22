@@ -31,12 +31,11 @@ class ProgressStore:
         current = records[-1]
         if current.get("contract_version") != self.contract_version or current.get("contract_sha256") != self.contract_sha256:
             raise ValueError("Progress belongs to a different contract invocation")
-        atomic_write(self.root, self.prefix + "/status.json", json.dumps(current, sort_keys=True).encode())
         return current
 
     def status(self) -> dict[str, object]:
-        with file_guard(self.root, self.prefix + "/progress.guard"):
-            return self._current()
+        # Writers atomically replace the whole log before publishing the snapshot.
+        return self._current()
 
     def _publish(self, stage: str, units: Mapping[str, str], active_verification: str | None,
                   attempts: Mapping[str, int], budget: Mapping[str, int], *,

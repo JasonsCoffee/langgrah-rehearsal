@@ -124,6 +124,46 @@ class WorkspaceManager:
         self._handles[path] = handle
         return handle
 
+    def recover_integration(self, base: str, candidate: str, tree: str, *, clean: bool) -> Workspace:
+        """Reattach a host-pinned clean checkpoint, preserving all original registrations."""
+        if clean is not True or not all(re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", value)
+                                        for value in (base, candidate, tree)):
+            raise ValueError("Recovery requires a proven clean candidate")
+        version = self.contract.contract_version
+        branch = f"agent/{self.run_id}/cycle-{version}"
+        original = confined_path(self.workspace_root, f"{self.run_id}/integration-v{version}")
+        if git(self.repository, "rev-parse", "refs/heads/" + branch).decode().strip() != candidate:
+            raise ValueError("Managed branch moved")
+        if git(self.repository, "rev-parse", candidate + "^{tree}").decode().strip() != tree:
+            raise ValueError("Candidate tree mismatch")
+        git(self.repository, "merge-base", "--is-ancestor", base, candidate)
+        if original.exists():
+            handle = self.reopen_integration(version, base)
+        else:
+            # Require the original registration as independent ownership evidence.
+            entries = git(self.repository, "worktree", "list", "--porcelain", "-z").decode().split("\0\0")
+            if not any(entry.startswith("worktree ") and Path(entry.split("\0")[0][9:]).resolve() == original
+                       and "branch refs/heads/" + branch in entry.split("\0") for entry in entries):
+                raise ValueError("Unproven missing worktree")
+            name = f"r{version}-{candidate[:10]}"
+            path = confined_path(self.workspace_root, self.run_id + "/" + name)
+            recovery_branch = f"agent/{self.run_id}/{name}"
+            if path.exists():
+                handle = Workspace(path, recovery_branch, "integration", base, None, MappingProxyType({}))
+            else:
+                handle = self._create(name, recovery_branch, "integration", candidate, None, {})
+                handle = Workspace(path, recovery_branch, "integration", base, None, MappingProxyType({}))
+        path = handle.path
+        common = (path / git(path, "rev-parse", "--git-common-dir").decode().strip()).resolve()
+        expected = (self.repository / git(self.repository, "rev-parse", "--git-common-dir").decode().strip()).resolve()
+        if (common != expected or Path(git(path, "rev-parse", "--show-toplevel").decode().strip()).resolve() != path
+                or git(path, "branch", "--show-current").decode().strip() != handle.branch
+                or git(path, "rev-parse", "HEAD").decode().strip() != candidate
+                or git(path, "--no-optional-locks", "status", "--porcelain", "--untracked-files=all", "--ignored")):
+            raise ValueError("Conflicting workspace; preserve for review")
+        self._handles[path] = handle
+        return handle
+
     def _assert_handle(self, handle: Workspace, kind: str) -> None:
         if self._handles.get(handle.path) != handle or handle.kind != kind:
             raise ValueError("Workspace is not owned by this coordinator for this operation")

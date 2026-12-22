@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "run": "run1",
+  "stages": ["prepare", "red", "code", "verify", "refactor", "final_verify", "review"],
+  "effects": ["prepare", "red", "code", "verify", "refactor", "final_verify", "review"],
+  "outcome": "awaiting_human_review",
+  "charges": [5, 1],
+  "sends": 1,
+  "limits": {"input": 500000, "output": 100000, "calls": 10},
+  "clock": 10,
+  "provider": "synthetic-subscription",
+  "overages": false
+}

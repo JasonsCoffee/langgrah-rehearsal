@@ -1,6 +1,7 @@
 """Persist operation intent and reconcile external effects before replay."""
 
 import json
+from hashlib import sha256
 from pathlib import Path
 import re
 from typing import Callable
@@ -70,8 +71,14 @@ class OperationJournal:
             record = self._read(operation_id)
             if record["kind"] != "verify" or record["request_id"] != request_id or record["after"] != candidate_revision:
                 raise ValueError("Stale verification completion")
-            evidence = _object(json.loads(confined_path(self.root, evidence_ref).read_bytes()))
+            raw = confined_path(self.root, evidence_ref).read_bytes()
+            evidence = _object(json.loads(raw))
             if evidence.get("request_id") != request_id or evidence.get("candidate_revision") != candidate_revision:
                 raise ValueError("Persisted verification evidence does not match request")
-            record.update(state="complete", evidence_ref=evidence_ref)
+            fingerprint = sha256(raw).hexdigest()
+            if record["state"] == "complete":
+                if record.get("evidence_ref") != evidence_ref or record.get("sha256") != fingerprint:
+                    raise ValueError("Verification completion evidence changed")
+                return
+            record.update(state="complete", evidence_ref=evidence_ref, sha256=fingerprint)
             self._write(operation_id, record)
