@@ -26,6 +26,22 @@ SCHEMA = {
 }
 
 
+_EDIT = {name: {"type":"string"} for name in ("path","source","expected","replacement")}
+_EDIT.update(start={"type":"integer"},end={"type":"integer"})
+COMPACT_SCHEMA = {
+    "type":"object", "additionalProperties":False, "required":["format","edits","reason"],
+    "properties":{"format":{"type":"string","enum":["compact-v1"]}, "reason":{"type":"string"},
+                  "edits":{"type":"array","items":{"type":"object","properties":_EDIT,
+                           "required":list(_EDIT),"additionalProperties":False}}},
+}
+
+
+def _unique(pairs: list[tuple[str,object]]) -> dict:
+    if len(dict(pairs)) != len(pairs):
+        raise ValueError("Duplicate event key")
+    return dict(pairs)
+
+
 def executable_path() -> str:
     installed = Path.home() / "AppData/Local/agy/bin/agy.exe"
     if os.name == "nt" and installed.is_file():
@@ -74,15 +90,15 @@ def quota_report(executable: str) -> dict:
         raise ModelError("Gemini subscription quota unavailable") from None
 
 
-def exchange(executable: str, prompt: str, timeout: int) -> list[dict]:
+def exchange(executable: str, prompt: str, timeout: int, *, compact: bool = False) -> list[dict]:
     # A single user event followed by EOF avoids shell limits and conversation reuse.
     message = {"event": "user", "message": {"content": prompt}}
     args = ["--input-format", "stream-json", "--output-format", "stream-json",
             "--model", MODEL, "--disable-slash-commands", "--settings", json.dumps(SETTINGS),
-            "--json-schema", json.dumps(SCHEMA), "--print-timeout", f"{timeout}s"]
+            "--json-schema", json.dumps(COMPACT_SCHEMA if compact else SCHEMA), "--print-timeout", f"{timeout}s"]
     raw = _run(executable, args, (json.dumps(message) + "\n").encode(), timeout + 5)
     try:
-        events = [json.loads(line) for line in raw.splitlines() if line.strip()]
+        events = [json.loads(line,object_pairs_hook=_unique) for line in raw.splitlines() if line.strip()]
         if not all(isinstance(e, dict) for e in events):
             raise ValueError
         return events

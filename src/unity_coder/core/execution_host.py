@@ -1,11 +1,12 @@
 """Narrow file tools for model clients; arbitrary process agents are unsupported."""
 
+from collections.abc import Mapping
 from pathlib import Path
 
 from .authority import Authority, Request, digest
 from .contracts import Contract
 from .ownership import PathRules, confined_path, portable_path, within, validate_owned_path
-from .storage import atomic_write
+from .storage import atomic_write, file_guard
 from .workspaces import Workspace
 
 
@@ -31,7 +32,7 @@ class ExecutionHost:
                 raise ValueError("Shared metadata and coordinator state are inaccessible")
         return target
 
-    def write_file(self, path: str, content: bytes) -> None:
+    def _approve(self, path: str, content: bytes) -> None:
         self._path(path)
         unit = next(u for u in self.contract.units if u.id == self.workspace.unit_id)
         validate_owned_path(path, (self.contract.module_root,) if unit.role == "impl" else self.contract.test_roots,
@@ -43,7 +44,35 @@ class ExecutionHost:
             self.authority.require(Request("coder", unit.id, "write", path, base),
                                    operation_id=digest(str((unit.id, base, path, content))),
                                    consume=True, durable=True)
+
+    def write_file(self, path: str, content: bytes) -> None:
+        self._approve(path,content)
         atomic_write(self.workspace.path, path, content)
+
+    def write_batch(self, changes: Mapping[str,bytes], originals: Mapping[str,bytes | None]) -> None:
+        """Resume only exact already-staged bytes. Never publish a partial capture."""
+        pending = dict(changes)
+        base = dict(originals)
+        root = self.workspace.path
+        with file_guard(root.parent,root.name+".batch.guard"):
+            keys = set()
+            for path, content in pending.items():
+                key = self.rules.normalise_path(path)
+                if key in keys or path not in base or not isinstance(content,bytes):
+                    raise ValueError("Ambiguous or unpinned write")
+                keys.add(key)
+                self._approve(path,content)
+            for path, content in pending.items():
+                target = self._path(path)
+                if target.is_file() and target.stat().st_nlink != 1:
+                    raise ValueError("Unexpected linked write target")
+                current = target.read_bytes() if target.is_file() else None
+                if (target.exists() and not target.is_file()) or current not in (base[path],content):
+                    raise ValueError("Workspace changed before write")
+            for path, content in pending.items():
+                atomic_write(root,path,content)
+            if any(self._path(p).read_bytes() != data for p,data in pending.items()):
+                raise ValueError("Incomplete batch")
 
     def read_file(self, path: str) -> bytes:
         target = self._path(path)

@@ -35,3 +35,10 @@ def context_manifest(files: Mapping[str, str], required: Mapping[str, str],
     if any(hashes.get(path) != digest for path, digest in required.items()):
         raise ModelError('Required prompt context is missing or changed')
     return {'contract_sha256': contract_sha256, 'files': hashes}
+
+
+def excerpt(raw: bytes, start: int, end: int) -> dict[str,object]:
+    if not 0 <= start < end <= len(raw):
+        raise ValueError("Invalid source span")
+    data = raw[start:end]
+    return dict(start=start,end=end,text=data.decode(),sha256=sha256(data).hexdigest())

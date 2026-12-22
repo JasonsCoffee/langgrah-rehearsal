@@ -9,6 +9,7 @@ from typing import Literal
 from tree_sitter import Language, Node, Parser
 import tree_sitter_c_sharp
 
+from ...core.adapters import SymbolSpan
 from ...core.contracts import Interface
 from ...core.evidence import CompileResult, CostProfile, TestResult, Violation
 
@@ -86,6 +87,44 @@ class UnityAdapter:
         normalized = self.normalise_path(path)
         return ("obj" in normalized.split("/") or normalized.endswith((".meta", ".g.cs"))
                 or "_generated." in normalized.rsplit("/", 1)[-1])
+
+    def symbol_span(self, path: str, source: bytes, symbol: str, signature: str) -> SymbolSpan:
+        """Locate a single declaration using the same signature rules as conformance."""
+        root = Parser(self._language).parse(source).root_node
+        if root.has_error or not self.normalise_path(path).endswith(".cs"):
+            raise ValueError("Cannot resolve declaration")
+        prefix = tuple(_text(c.child_by_field_name("name")) for c in root.named_children
+                       if c.type == "file_scoped_namespace_declaration")
+        matches = []
+        for node in _walk(root):
+            if node.type not in ("method_declaration", "constructor_declaration"):
+                continue
+            parents = []
+            ancestor = node.parent
+            while ancestor:
+                if ancestor.type in ("class_declaration", "struct_declaration", "record_declaration",
+                                      "interface_declaration", "namespace_declaration"):
+                    parents.append(ancestor)
+                ancestor = ancestor.parent
+            scope = prefix + tuple(_text(p.child_by_field_name("name")) for p in reversed(parents))
+            decl = next(_declarations(node, path, scope))
+            if decl.symbol != symbol or _canonical(signature) not in decl.signatures or not parents:
+                continue
+            parent = parents[0]
+            body = parent.child_by_field_name("body")
+            method = node.child_by_field_name("body")
+            if not method or not body:
+                continue
+            headers = [(parent.start_byte, body.start_byte)]
+            names = {_text(n) for n in _walk(node) if n.type == "identifier"}
+            for field in body.named_children:
+                if field.type == "field_declaration" and any(
+                        d.symbol in names for d in _declarations(field, path)):
+                    headers.append((field.start_byte, field.end_byte))
+            matches.append(SymbolSpan(node.start_byte, node.end_byte, method.start_byte, tuple(headers)))
+        if len(matches) != 1:
+            raise ValueError("Missing or ambiguous declaration")
+        return matches[0]
 
     def parse_check(self, files: Mapping[str, str | bytes]) -> tuple[Violation, ...]:
         violations: list[Violation] = []

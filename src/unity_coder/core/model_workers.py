@@ -39,3 +39,18 @@ def parse_judgement(text: str) -> tuple[str, str]:
     if classification not in ('implementation','contract') or not isinstance(explanation,str) or not explanation.strip():
         raise ValueError('Judge must classify a defect with an explanation')
     return classification,explanation
+
+
+def compact_response(text: str) -> tuple[list[dict],str]:
+    response = _object(text,{"format","reason","edits"})
+    edits,reason = response["edits"],response["reason"]
+    if (response["format"] != "compact-v1" or not isinstance(reason,str) or not reason.strip()
+            or not isinstance(edits,list)):
+        raise ValueError("Invalid compact response")
+    strings = {"path","source","expected","replacement"}
+    for edit in edits:
+        if (not isinstance(edit,dict) or set(edit) != strings | {"start","end"}
+                or any(not isinstance(edit[k],str) for k in strings)
+                or any(type(edit[k]) is not int for k in ("start","end"))):
+            raise ValueError("Invalid compact edit")
+    return edits,reason

@@ -1,6 +1,10 @@
 """Configured paid model workers; file access stays with the executor host."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from .compact_edits import reconstruct
+from .worker_context import Scope, Package, select
+from .authority import Denied
+from .ownership import within
 from dataclasses import asdict, dataclass, fields
 from .final_review import validate_verdict
 from .review_policy import answers
@@ -54,14 +58,27 @@ class StageTokenBudgets:
                    test_review=judge_output, defect_judgment=judge_output, final_review=judge_output)
 
 
+@dataclass(frozen=True)
+class Prepared:
+    scope: Scope
+    package: Package
+    raw: bytes
+    guard: Callable[[], None]
+    backend: dict
+    frozen: tuple[str,...]
+    required: tuple[str,...]
+
+
 class ModelCodingWorkers:
     def __init__(self, contract: Contract, coder: ModelCalls, judge: ModelCalls, *,
                  max_output_tokens: int | None = None,
                  token_budgets: StageTokenBudgets | None = None,
+                 scope_for: Callable[[Unit,str,str],Scope] | None = None,
                  context_requirements: Mapping[str, Mapping[str, str]] | None = None) -> None:
         if (coder.client.config.role != "coder" or judge.client.config.role != "judge"
             or coder.client.config.model.casefold() == judge.client.config.model.casefold()):
             raise ValueError("Coder and judge require independent models and correct roles")
+        self.scope_for = scope_for
         self.contract, self.coder, self.judge_calls = contract, coder, judge
         if max_output_tokens is not None and token_budgets is not None:
             raise ValueError('Choose uniform or per-stage output allocations')
@@ -89,6 +106,63 @@ class ModelCodingWorkers:
             'stage': stage, 'operation_id': operation_id,
             'output_sha256': sha256(text.encode('utf-8')).hexdigest()})
 
+    def prepare(self, unit: Unit, stage: str, files: Mapping[str,str], feedback: str,
+                operation: str, *, base: str = "", frozen: tuple[str,...] = ()) -> Prepared | None:
+        client = self.coder.client
+        if self.scope_for is None:
+            if getattr(client, "compact", False):
+                raise Denied("Compact provider requires explicit assignment")
+            return None
+        scope = self.scope_for(unit, stage, operation)
+        if (not isinstance(scope, Scope) or getattr(client,"compact",False) is not True
+                or unit not in self.contract.units or scope.contract != self.contract.sha256
+                or (base and scope.base != base) or scope.stage != stage
+                or stage not in ("green","refactor") or scope.target > getattr(self.token_budgets,stage)
+                or any(within(scope.path,p,scope.adapter) for p in frozen)):
+            raise Denied("Unsupported or changed scoped route")
+        required = dict(self.context_requirements.get(unit.id,{}))
+        package = select(scope,unit,files,feedback,required,client.reserve_input,
+                         parent=scope.parent,reason=scope.reason)
+        if package.level == "signature":
+            raise Denied("Signature lookup cannot authorize a repair")
+        config = client.config
+        backend = (self.coder.identity(operation,unit.id,package.prompt,scope.target)[0]
+                   if isinstance(self.coder,ModelCalls) else {"model":config.model})
+        def guard() -> None:
+            if (self.coder.client is not client or client.config != config or client.destination() != scope.destination
+                    or client.reserve_input(package.prompt) != package.cost
+                    or self.context_requirements.get(unit.id,{}) != required
+                    or scope.target > getattr(self.token_budgets,stage)
+                    or getattr(client,"compact",False) is not True
+                    or (isinstance(self.coder,ModelCalls) and
+                        self.coder.identity(operation,unit.id,package.prompt,scope.target)[0] != backend)):
+                raise Denied("Changed scoped provider or evidence")
+            package.check(scope)
+        guard()
+        return Prepared(scope, package, files[scope.path].encode(), guard, backend, frozen,
+                        tuple(required) + tuple(p for p,_ in scope.dependencies if scope.level == "dependencies"))
+
+    def code_prepared(self, unit: Unit, work: Prepared, operation: str) -> WorkerPatch:
+        scope, package = work.scope, work.package
+        if scope.unit != unit.id or unit not in self.contract.units or scope.contract != self.contract.sha256:
+            raise Denied("Assignment changed")
+        work.guard()
+        if isinstance(self.coder,ModelCalls):
+            reply = self.coder.generate(operation,unit.id,package.prompt,max_output_tokens=scope.target,
+                                        stage=scope.stage,scope_guard=work.guard)
+        else:
+            reply = self.coder.generate(operation,unit.id,package.prompt,max_output_tokens=scope.target)
+        work.guard()
+        try:
+            files, reason = reconstruct(reply.text,{scope.path:work.raw},unit.owns,scope.stage,
+                                        work.frozen,scope.adapter,{scope.path:(package.start,package.end)})
+            if files and (scope.adapter.parse_check(files)
+                          or scope.adapter.check_interfaces(files,unit.interfaces)):
+                raise ValueError("Invalid reconstructed source")
+            return WorkerPatch(files,reason)
+        except ValueError:
+            raise self._invalid_output(scope.stage,operation,reply.text) from None
+
     def code(self, unit: Unit, stage: str, files: Mapping[str,str], feedback: str,
              operation_id: str) -> WorkerPatch:
         if stage not in ("green","refactor","test_authoring"):
@@ -97,6 +171,9 @@ class ModelCodingWorkers:
             raise ValueError("Coding stage does not match unit role")
         if isinstance(feedback, PreparationFeedback):
             feedback = json.dumps({"feedback":str(feedback), "findings":feedback.findings}, sort_keys=True)
+        work = self.prepare(unit,stage,files,feedback,operation_id)
+        if work:
+            return self.code_prepared(unit,work,operation_id)
         context = {"stage":stage,"owns":list(unit.owns),"criteria":list(unit.acceptance),
                    "instructions":unit.instructions,"files":dict(files),"feedback":feedback,
                    "context_manifest":self._manifest(unit,files)}

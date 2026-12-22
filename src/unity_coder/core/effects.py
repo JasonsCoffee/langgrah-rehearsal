@@ -94,6 +94,36 @@ class DurableEffects:
         self.write(name,record)
         return head
 
+    def repair_target_current(self, token: str, identity: dict, workspace: Workspace,
+                              path: str, original: bytes) -> bool:
+        """Accept original bytes or the exact integrated result of this worker."""
+        target = confined_path(self.integration.path, path)
+        if not target.is_file():
+            return False
+        actual = target.read_bytes()
+        name = "apply-" + token
+        intent = self.read(name)
+        if actual == original:
+            return not (intent and intent.get("after") and path in intent["identity"]["changes"])
+
+        prior = self.read("worker-" + token)
+        changes = {path: actual.hex()}
+        expected = dict(unit=workspace.unit_id, contract=self.manager.contract.sha256,
+                        base=workspace.base_revision, dependencies=dict(workspace.dependencies),
+                        changes=changes)
+        if (not prior or prior.get("identity") != identity
+                or prior.get("result", {}).get("files") != changes
+                or not intent or intent.get("identity") != expected
+                or intent.get("expected", {}).get(path) != sha256(actual).hexdigest()):
+            return False
+
+        head = git(self.integration.path, "rev-parse", "HEAD").decode().strip()
+        after = self.resolve_apply(name, intent, head)
+        if not intent.get("after"):
+            return False
+        git(self.integration.path, "merge-base", "--is-ancestor", after, head)
+        return True
+
     def reconciles(self, before: str, head: str) -> bool:
         folder=confined_path(self.root,self.prefix)
         records=[(p.stem,json.loads(p.read_bytes())) for p in folder.glob('apply-*.json')] if folder.exists() else []

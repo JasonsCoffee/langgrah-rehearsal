@@ -68,12 +68,16 @@ class ModelCalls:
 
     def generate(self, call_id: str, unit_id: str | None, prompt: str, *, max_output_tokens: int,
                  stage: str = "", attempt: int | None = None,
+                 scope_guard: Callable[[], None] | None = None,
                  recheck: Callable[[], bool] | None = None) -> ModelReply:
         if not call_id or not prompt.strip():
             raise ValueError('Valid call identity, prompt and output reservation required')
         if unit_id is None and self.client.config.role != "judge":
             raise ValueError("Only the Judge may request contract-wide review")
         self.client.validate_output_limit(max_output_tokens)
+        if scope_guard and (self.client.config.role != "coder" or max_output_tokens > 50000
+                            or getattr(self.client,"compact",False) is not True):
+            raise Denied("Ineligible compact request")
         token = sha256(call_id.encode()).hexdigest()
         path = self.prefix + '/' + token + '.json'
         config = self.client.config
@@ -119,6 +123,8 @@ class ModelCalls:
                         atomic_write(self.budget.root, audit, json.dumps(record, sort_keys=True).encode())
                 self._check_replacement(recheck)
                 self.client.before_dispatch()
+            if scope_guard:
+                scope_guard()
             self.budget.reserve(call_id, unit_id, estimate, max_output_tokens,
                                 role=config.role, binding=sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest(),
                                 stage=stage or call_id, attempt=attempt,
@@ -150,6 +156,12 @@ class ModelCalls:
                         # the transport. No earlier unknown receipt may be released.
                         self.budget.reconcile(call_id, 0, 0, outcome="not_sent")
                         raise
+                if scope_guard:
+                    try:
+                        scope_guard()
+                    except Exception:
+                        self.budget.reconcile(call_id,0,0,outcome="not_sent")
+                        raise
                 self.budget.dispatch(call_id)
                 atomic_write(self.budget.root, path, json.dumps({'identity':identity}).encode())
                 try:
@@ -168,4 +180,6 @@ class ModelCalls:
                 if reply.model != config.model:
                     raise Denied("Unverified responding model")
                 gate.require(req, operation_id=call_id, identity=binding, replay=True)
+            if scope_guard:
+                scope_guard()
             return reply

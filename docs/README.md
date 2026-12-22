@@ -9,6 +9,9 @@ specs themselves.
 
 ## Next-generation architecture
 
+- [Verified production artifacts](production-artifacts.md) covers publication, selective holds and escalation.
+- [Worker context](worker-context.md) covers scoped retrieval, repair formats and offline comparison.
+
 [Rehearsal next-generation framework design](superpowers/specs/2026-12-21-rehearsal-next-generation-design.md)
 records the twelve target decisions for multidisciplinary production. Current
 execution remains governed by the adopted specifications below.

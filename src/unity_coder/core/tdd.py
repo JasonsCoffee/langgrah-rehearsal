@@ -189,6 +189,14 @@ class TDDCoordinator:
             if not self.rules.is_generated(path) and self.contract.owner_of(path) != unit_id:
                 raise ValueError("Patch modifies another unit's ownership")
 
+    def validate_repair(self, unit_id: str, stage: str, changes: Mapping[str,bytes],
+                        originals: Mapping[str,bytes | None]) -> None:
+        self.assert_frozen()
+        self.validate_patch(unit_id,changes)
+        if (stage not in ("green","refactor") or self.units[unit_id].role != "impl"
+                or any(originals.get(p) is None for p in changes)):
+            raise ValueError("Compact repair requires existing implementation sources")
+
     def record_green(self, unit_id: str, evidence: BehaviorEvidence) -> None:
         self.assert_frozen()
         unit = self._unit(unit_id, "impl")

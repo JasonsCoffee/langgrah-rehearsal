@@ -85,7 +85,12 @@ class LocalExecutionServices:
                  review_routes: Mapping[str, tuple[str, str]] | None = None,
                  review_package: Callable[[VerificationRequest], ReviewPackage] | None = None,
                  resume_resources: Callable[[], Resources] | None = None,
-                 recovery: Recovery | None = None) -> None:
+                 recovery: Recovery | None = None,
+                 repair_workers: CodingWorkers | None = None) -> None:
+        if repair_workers is not None and (getattr(repair_workers,"scope_for",None) is None
+                                           or getattr(workers,"scope_for",None) is not None):
+            raise Denied("Mixed mode needs a legacy worker and a scoped repair worker")
+        self.repair_workers = repair_workers
         self.resume_resources, self.recovery = resume_resources, recovery
         self.manager, self.integration, self.budget = manager, integration, budget
         self.workers, self.verifier, self.review, self.preflight = workers, verify, review, preflight
@@ -439,6 +444,9 @@ class LocalExecutionServices:
             raise ValueError("No schedulable coding units")
         repairs = {u:self.state.get("repairs", {}).get(u, []) for u in group}
         self.effects.repair_plan("repair-"+operation, repairs)
+        routes = {uid:"compact-v1" for uid in group if (
+            getattr(self.workers,"scope_for",None) is not None
+            or (self.repair_workers is not None and repairs[uid] and stage != "test_authoring"))}
         plan=self.effects.read('code-'+operation)
         if plan is None:
             plan={'repairs':repairs,'base':git(self.integration.path,"rev-parse","HEAD").decode().strip(),
@@ -447,7 +455,11 @@ class LocalExecutionServices:
                   'snapshots':{u:{p:confined_path(self.integration.path,p).read_bytes().hex()
                                  if confined_path(self.integration.path,p).is_file() else None
                                  for p in self.tdd.units[u].owns} for u in group}}
+            if routes:
+                plan["routes"] = routes
             self.effects.write('code-'+operation,plan)
+        if plan.get("routes",{}) != routes:
+            raise Denied("Coding format changed during recovery")
         if plan.get("repairs", repairs) != repairs or ("repairs" not in plan and any(repairs.values())):
             raise ValueError("Stale repair plan")
         if plan['group']!=list(group) or plan['stage']!=stage:raise ValueError('Coding plan changed')
@@ -488,20 +500,106 @@ class LocalExecutionServices:
                 self.authority.require(Request("coder", unit_id, "work", stage, self.integration.branch),
                                        operation_id=operation+"-"+unit_id, identity=base,
                                        consume=True, durable=True)
-            def invoke() -> dict:
+            token = operation+'-'+unit_id
+            identity = {'stage':stage,'unit':unit_id,'base':base}
+            prepared = None
+            workers = self.workers
+            if unit_id in routes:
+                if self.repair_workers is not None:
+                    workers = self.repair_workers
+                    coder = workers.coder
+                    if (coder.authority is not self.authority or coder.budget is not self.budget
+                            or coder.client.config != self.workers.coder.client.config
+                            or coder.route is not self.workers.coder.route
+                            or workers.token_budgets != self.workers.token_budgets
+                            or workers.context_requirements != self.workers.context_requirements):
+                        raise Denied("Unbound repair worker")
+                self.tdd.assert_frozen()
                 feedback = self._feedback(plan, unit_id)
-                patch=self.workers.code(unit,stage,context,feedback,operation+'-'+unit_id)
+                exact = dict(context)
+                for path, hex_data in plan["snapshots"][unit_id].items():
+                    if hex_data is not None:
+                        exact[path] = bytes.fromhex(hex_data).decode()
+
+                def current() -> bool:
+                    self.tdd.assert_frozen()
+                    fresh = self._context()
+                    path = work.scope.path
+                    if (self._feedback(plan,unit_id) != feedback
+                            or any(fresh.get(p) != context.get(p) for p in work.required if p != path)):
+                        return False
+                    # The plan stores universal-newline text. The target pin and
+                    # edit interval are both verified against the byte snapshot.
+                    if path in work.required:
+                        original = work.raw.decode().replace("\r\n", "\n").replace("\r", "\n")
+                        if (context.get(path) != original
+                                or plan["snapshots"][unit_id].get(path) != work.raw.hex()):
+                            return False
+                    return self.effects.repair_target_current(
+                        token, identity, handles[unit_id], path, work.raw
+                    )
+
+                work = workers.prepare(unit,stage,exact,feedback,token,base=base,frozen=frozen)
+                if work is None:
+                    raise Denied("Missing required assignment")
+                if plan.get("repairs",{}).get(unit_id):
+                    findings = json.loads(feedback)["findings"]
+                    if not any(work.scope.path in finding["scope"] for finding in findings):
+                        raise Denied("Target is outside the diagnosed repair")
+                initial_guard = work.guard
+
+                def guard() -> None:
+                    initial_guard()
+                    if not current():
+                        raise Denied("Changed source or required context")
+
+                prepared = replace(work,guard=guard)
+                identity["package"] = work.package.audit()
+                identity["backend"] = work.backend
+                guard()
+            def invoke() -> dict:
+                if prepared is not None:
+                    patch = workers.code_prepared(unit,prepared,token)
+                else:
+                    feedback = self._feedback(plan, unit_id)
+                    if getattr(workers,"scope_for",None) is not None:
+                        raise Denied("Unexpected scoped route")
+                    patch=workers.code(unit,stage,context,feedback,token)
                 return {'files':{p:v.hex() for p,v in patch.files.items()},'reason':patch.reason}
-            saved=self.effects.call('worker-'+operation+'-'+unit_id,{'stage':stage,'unit':unit_id,'base':base},invoke)
+            saved=self.effects.call('worker-'+token,identity,invoke)
             patch=WorkerPatch({p:bytes.fromhex(v) for p,v in saved['files'].items()},saved['reason'])
             self.tdd.validate_patch(unit_id,patch.files)
             if not patch.reason.strip():
                 raise ValueError("Worker patch requires rationale")
             host = ExecutionHost(handles[unit_id],self.contract,self.manager.rules,
                                  frozen_paths=frozen, authority=self.authority)
-            for path, content in patch.files.items():
-                host.write_file(path,content)
-            result=isolated.capture(handles[unit_id]), patch.reason
+            if prepared is None:
+                for path, content in patch.files.items():
+                    host.write_file(path,content)
+                candidate = isolated.capture(handles[unit_id])
+            else:
+                originals = {p:bytes.fromhex(v) if v is not None else None
+                             for p,v in plan["snapshots"][unit_id].items()}
+                self.tdd.validate_repair(unit_id,stage,patch.files,originals)
+                scope = prepared.scope
+                if set(patch.files) - {scope.path}:
+                    raise Denied("Unexpected repair target")
+                if patch.files:
+                    data = patch.files[scope.path]
+                    if (len(data) < prepared.package.start + len(prepared.raw) - prepared.package.end
+                            or not data.startswith(prepared.raw[:prepared.package.start])
+                            or not data.endswith(prepared.raw[prepared.package.end:])
+                            or scope.adapter.parse_check(patch.files)
+                            or scope.adapter.check_interfaces(patch.files,unit.interfaces)):
+                        raise Denied("Invalid captured repair")
+                prepared.guard()
+                host.write_batch(patch.files,originals)
+                candidate = isolated.capture(handles[unit_id])
+                expected = {p:v for p,v in patch.files.items() if originals[p] != v}
+                if dict(candidate.changes) != expected:
+                    raise Denied("Incomplete or unexpected capture")
+                prepared.guard()
+            result=candidate, patch.reason, prepared
             self.activity[unit_id]='awaiting_verification'
             return result
         self.state["patches"] = retained
@@ -511,7 +609,7 @@ class LocalExecutionServices:
             blocked = None
             for future in as_completed(futures):
                 try:
-                    candidate,reason = future.result()
+                    candidate,reason,work = future.result()
                     self._check_cancel()
                     if self.authority:
                         self.authority.require(
@@ -520,6 +618,8 @@ class LocalExecutionServices:
                 except Denied as error:
                     blocked = error
                     continue
+                if work is not None:
+                    work.guard()
                 self.effects.apply(operation+'-'+candidate.unit_id,candidate)
                 admitted.add(candidate.unit_id)
                 self.state["patches"][candidate.unit_id] = {p:v.hex() if v is not None else None for p,v in candidate.changes.items()}

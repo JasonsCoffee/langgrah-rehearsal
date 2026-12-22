@@ -5,9 +5,9 @@ import json
 from pathlib import Path
 
 from .ai_models import ModelClient, ModelConfig, ModelError, ModelReply
-from .antigravity_cli import MODEL, SETTINGS, SCHEMA, exchange, executable_path, quota_report
+from .antigravity_cli import MODEL, SETTINGS, SCHEMA, COMPACT_SCHEMA, exchange, executable_path, quota_report
 from .journal import run_prefix
-from .model_workers import _object
+from .model_workers import _object, compact_response
 from .ownership import confined_path
 from .storage import atomic_write, file_guard
 
@@ -28,7 +28,7 @@ def _usage(result: dict) -> dict[str, int]:
     return counts
 
 
-def _answer(events: list[dict], result: dict) -> str:
+def _answer(events: list[dict], result: dict, compact: bool = False) -> str:
     first = events[0]
     conversation = first["conversation_id"]
     if (first["event"] != "init" or first["init"]["model"] != MODEL
@@ -45,9 +45,12 @@ def _answer(events: list[dict], result: dict) -> str:
                 or (step["step_type"] == "finish" and index != len(events) - 2)
                 or step.get("tool_name") or step.get("tool_info")):
             raise ModelError("Unexpected worker activity")
+    keys = {"format","edits","reason"} if compact else {"files","reason"}
     patch = (result["structured_output"] if "structured_output" in result
-             else _object(result["response"], {"files", "reason"}))
-    if (not isinstance(patch, dict) or set(patch) != {"files", "reason"}
+             else _object(result["response"], keys))
+    if compact:
+        compact_response(json.dumps(patch))
+    elif (not isinstance(patch, dict) or set(patch) != {"files", "reason"}
             or not isinstance(patch["files"], dict)
             or not all(isinstance(text, str) for text in patch["files"].values())
             or not isinstance(patch["reason"], str) or not patch["reason"].strip()):
@@ -64,7 +67,7 @@ def _answer(events: list[dict], result: dict) -> str:
         response = result["response"].strip()
         _, end = decoder.raw_decode(response)
         for copy in (response[:end], response[end:].strip()):
-            if _object(copy, {"files", "reason"}) != patch:
+            if _object(copy, keys) != patch:
                 raise ModelError("Conflicting Antigravity schema echo")
     return json.dumps(patch)
 
@@ -72,7 +75,7 @@ def _answer(events: list[dict], result: dict) -> str:
 class AntigravityCoder(ModelClient):
     def __init__(self, state: Path, run_id: str, *, max_calls: int,
                  authorize: Callable[[str], bool], executable: str | None = None,
-                 session_timeout: int = 300) -> None:
+                 session_timeout: int = 300, compact: bool = False) -> None:
         super().__init__(ModelConfig("coder", "antigravity", MODEL, "",
                                      "stdio://agy", "medium", "provider"))
         if (type(max_calls) is not int or max_calls < 1 or type(session_timeout) is not int
@@ -85,22 +88,40 @@ class AntigravityCoder(ModelClient):
         self.max_calls = max_calls
         self.authorize = authorize
         self.session_timeout = session_timeout
-        self.policy_sha256 = _digest(json.dumps({
-            "model": MODEL, "run": run_id, "max_calls": max_calls, "timeout": session_timeout,
-            "settings": SETTINGS, "schema": SCHEMA, "executable": _digest(self.executable),
+        if type(compact) is not bool:
+            raise ValueError("Explicit response format required")
+        self._compact = compact
+        self._run_id = run_id
+        self.policy_sha256 = self._policy()
+
+    def _policy(self) -> str:
+        return _digest(json.dumps({
+            "model": MODEL, "run": self._run_id, "max_calls": self.max_calls, "timeout": self.session_timeout,
+            "settings": SETTINGS, "schema": COMPACT_SCHEMA if self.compact else SCHEMA, "executable": _digest(self.executable),
             "budget": "dispatch_accounting", "framing_tokens": 16384,
         }, sort_keys=True))
 
+    @property
+    def compact(self) -> bool:
+        return self._compact
+
     def request_identity(self) -> dict[str, object]:
+        if self._policy() != self.policy_sha256:
+            raise ModelError("Changed Antigravity policy")
         return {"worker_backend": "antigravity_cli", "backend_policy_sha256": self.policy_sha256,
                 "budget_enforcement": "dispatch_accounting"}
 
     def reserve_input(self, prompt: str) -> int:
+        if self.compact:
+            frame = json.dumps({"event":"user","message":{"content":prompt}})
+            return len(frame.encode()) + len(json.dumps(COMPACT_SCHEMA).encode()) + 16384
         return len(prompt.encode()) + 16384
 
     def validate_output_limit(self, max_output_tokens: int) -> None:
         super().validate_output_limit(max_output_tokens)
-        if self.authorize(self.policy_sha256) is not True:
+        if self.compact and max_output_tokens > 50000:
+            raise ModelError("Compact target exceeds Coder ceiling")
+        if self.authorize(self.policy_sha256) is not True or self._policy() != self.policy_sha256:
             raise ModelError("Explicit Antigravity dispatch-accounting authorization required")
 
     def validate_run(self, root: Path, run_id: str) -> None:
@@ -145,7 +166,8 @@ class AntigravityCoder(ModelClient):
         self._claim(operation_id)
         counts = None
         try:
-            events = exchange(self.executable, prompt, self.session_timeout)
+            options = {"compact":True} if self.compact else {}
+            events = exchange(self.executable, prompt, self.session_timeout, **options)
             if not events or events[-1]["event"] != "result":
                 raise ModelError("Missing Antigravity result")
             result = events[-1]["result"]
@@ -154,7 +176,7 @@ class AntigravityCoder(ModelClient):
                     or sum(e.get("event") == "result" for e in events) != 1):
                 raise ModelError("Unattributable Antigravity usage")
             counts = _usage(result)
-            text = _answer(events, result)
+            text = _answer(events, result, self.compact)
             if (counts["input_tokens"] > self.reserve_input(prompt)
                     or counts["output_tokens"] > max_output_tokens):
                 raise ModelError("Antigravity usage exceeded dispatch allocation",
