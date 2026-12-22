@@ -1,0 +1,83 @@
+{
+  "discipline": "illustration",
+  "operation": "compose",
+  "format": "layout-v1",
+  "hook": "inspect",
+  "version": "1",
+  "author": "architect",
+  "reviewer": "judge",
+  "model": "synthetic-author",
+  "review_model": "synthetic-review",
+  "test_author": "tester",
+  "limits": {
+    "input": 200,
+    "output": 100,
+    "tools": 1,
+    "verification": 8,
+    "risk": 4,
+    "repair": 3,
+    "responsibilities": 2,
+    "dependencies": 5
+  },
+  "attempts": 2,
+  "allowances": {
+    "input": 2000,
+    "output": 1000,
+    "calls": 16,
+    "review": 2
+  },
+  "clock": 1,
+  "baseline": "approved-portrait",
+  "tool": "offline-tool-v1",
+  "tokenizer": "fixture-count-v1",
+  "cache": false,
+  "workloads": {
+    "clean": [
+      [
+        60,
+        35
+      ]
+    ],
+    "diagnostic": [
+      [
+        60,
+        35
+      ],
+      [
+        30,
+        15
+      ]
+    ],
+    "oversized": [],
+    "interrupted": [
+      [
+        200,
+        100
+      ]
+    ],
+    "visual": [
+      [
+        60,
+        35
+      ],
+      [
+        60,
+        35
+      ]
+    ],
+    "stall": [
+      [
+        60,
+        35
+      ],
+      [
+        60,
+        35
+      ],
+      [
+        60,
+        35
+      ]
+    ]
+  }
+}

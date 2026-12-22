@@ -1,0 +1,135 @@
+{
+  "scope": "demo",
+  "complete": true,
+  "items": [
+    {
+      "id": "base",
+      "type": "module",
+      "text": "Board",
+      "needs": [],
+      "priority": 0,
+      "category": "explicit"
+    },
+    {
+      "id": "play",
+      "type": "feature",
+      "text": "Play a round",
+      "needs": [
+        "board",
+        "icon"
+      ],
+      "priority": 2,
+      "category": "explicit"
+    },
+    {
+      "id": "piece",
+      "type": "entity",
+      "text": "Token",
+      "needs": [],
+      "priority": 0,
+      "category": "explicit"
+    },
+    {
+      "id": "move",
+      "type": "rule",
+      "text": "Move once",
+      "needs": [],
+      "priority": 0,
+      "category": "explicit"
+    },
+    {
+      "id": "board",
+      "type": "screen",
+      "text": "Board view",
+      "needs": [
+        "piece",
+        "move"
+      ],
+      "priority": 0,
+      "category": "explicit"
+    },
+    {
+      "id": "stage",
+      "type": "scene",
+      "text": "Day",
+      "needs": [],
+      "priority": 0,
+      "category": "explicit"
+    },
+    {
+      "id": "tap",
+      "type": "interaction",
+      "text": "Tap to move",
+      "needs": [],
+      "priority": 0,
+      "category": "explicit"
+    },
+    {
+      "id": "icon",
+      "type": "asset",
+      "text": "Token portrait",
+      "needs": [],
+      "priority": 0,
+      "category": "explicit",
+      "media": "art"
+    },
+    {
+      "id": "bonus",
+      "type": "feature",
+      "text": "Enable bonus",
+      "needs": [],
+      "priority": 1,
+      "category": "explicit"
+    },
+    {
+      "id": "combo",
+      "type": "feature",
+      "text": "Double bonus",
+      "needs": [
+        "bonus"
+      ],
+      "priority": 3,
+      "category": "explicit"
+    },
+    {
+      "id": "later",
+      "type": "module",
+      "text": "Incomplete",
+      "needs": [],
+      "priority": 0,
+      "category": "deferred"
+    },
+    {
+      "id": "spin",
+      "type": "animation",
+      "text": "Spin",
+      "needs": [],
+      "priority": 0,
+      "category": "inferred"
+    },
+    {
+      "id": "chime",
+      "type": "audio",
+      "text": "Bell",
+      "needs": [],
+      "priority": 0,
+      "category": "proposal"
+    },
+    {
+      "id": "limit",
+      "type": "constraint",
+      "text": "Offline",
+      "needs": [],
+      "priority": 0,
+      "category": "technical"
+    },
+    {
+      "id": "ads",
+      "type": "feature",
+      "text": "No ads",
+      "needs": [],
+      "priority": 0,
+      "category": "excluded"
+    }
+  ]
+}

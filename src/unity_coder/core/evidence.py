@@ -30,6 +30,8 @@ class CompileResult:
 
 @dataclass(frozen=True)
 class TestResult:
+    __test__ = False  # Evidence imported by tests, excluded from pytest discovery.
+
     discovered: tuple[str, ...]
     executed: tuple[str, ...]
     passed: tuple[str, ...]

@@ -1,0 +1,22 @@
+{
+  "change": "D",
+  "expected": {
+    "A": "preserve",
+    "B": "preserve",
+    "C": "preserve",
+    "D": "revise",
+    "E": "preserve",
+    "F": "preserve",
+    "G": "reintegrate",
+    "H": "recheck"
+  },
+  "shared": "A",
+  "affected": [
+    "A",
+    "B",
+    "C",
+    "G",
+    "H"
+  ],
+  "reference": "layout-2"
+}

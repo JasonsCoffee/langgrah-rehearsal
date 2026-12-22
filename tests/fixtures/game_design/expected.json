@@ -1,0 +1,50 @@
+{
+  "explicit": [
+    "base",
+    "board",
+    "bonus",
+    "combo",
+    "icon",
+    "move",
+    "piece",
+    "play",
+    "stage",
+    "tap"
+  ],
+  "inferred": [
+    "spin"
+  ],
+  "proposal": [
+    "chime"
+  ],
+  "technical": [
+    "limit"
+  ],
+  "deferred": [
+    "later"
+  ],
+  "excluded": [
+    "ads"
+  ],
+  "types": [
+    "module",
+    "feature",
+    "entity",
+    "rule",
+    "screen",
+    "scene",
+    "interaction",
+    "asset",
+    "animation",
+    "audio",
+    "constraint"
+  ],
+  "chain": [
+    "spec:move",
+    "task:1",
+    "contract:v1",
+    "unit:a",
+    "output:s",
+    "check:c"
+  ]
+}

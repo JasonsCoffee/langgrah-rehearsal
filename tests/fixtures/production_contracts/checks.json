@@ -1,0 +1,122 @@
+[
+  {
+    "id": "inputs",
+    "level": 1,
+    "scenario": "Verify inputs",
+    "threshold": 1,
+    "rubric": "all obligations satisfied",
+    "capture": "portrait 120x200",
+    "evidence": "inputs-record",
+    "manual": false,
+    "exclude": "",
+    "features": [
+      "play",
+      "bonus"
+    ]
+  },
+  {
+    "id": "structure",
+    "level": 2,
+    "scenario": "Verify structure",
+    "threshold": 1,
+    "rubric": "all obligations satisfied",
+    "capture": "portrait 120x200",
+    "evidence": "structure-record",
+    "manual": false,
+    "exclude": "",
+    "features": [
+      "play",
+      "bonus"
+    ]
+  },
+  {
+    "id": "behavior",
+    "level": 3,
+    "scenario": "Verify behavior",
+    "threshold": 1,
+    "rubric": "all obligations satisfied",
+    "capture": "portrait 120x200",
+    "evidence": "behavior-record",
+    "manual": false,
+    "exclude": "",
+    "features": [
+      "play",
+      "bonus"
+    ]
+  },
+  {
+    "id": "motion",
+    "level": 4,
+    "scenario": "Verify motion",
+    "threshold": 1,
+    "rubric": "all obligations satisfied",
+    "capture": "portrait 120x200",
+    "evidence": "motion-record",
+    "manual": true,
+    "exclude": "",
+    "features": [
+      "play",
+      "bonus"
+    ]
+  },
+  {
+    "id": "creative",
+    "level": 5,
+    "scenario": "Verify creative",
+    "threshold": 1,
+    "rubric": "all obligations satisfied",
+    "capture": "portrait 120x200",
+    "evidence": "creative-record",
+    "manual": false,
+    "exclude": "",
+    "features": [
+      "play",
+      "bonus"
+    ]
+  },
+  {
+    "id": "integration",
+    "level": 6,
+    "scenario": "Verify integration",
+    "threshold": 1,
+    "rubric": "all obligations satisfied",
+    "capture": "portrait 120x200",
+    "evidence": "integration-record",
+    "manual": false,
+    "exclude": "",
+    "features": [
+      "play",
+      "bonus"
+    ]
+  },
+  {
+    "id": "human-behavior",
+    "level": 7,
+    "scenario": "Verify human-behavior",
+    "threshold": 1,
+    "rubric": "all obligations satisfied",
+    "capture": "portrait 120x200",
+    "evidence": "human-behavior-record",
+    "manual": false,
+    "exclude": "",
+    "features": [
+      "play",
+      "bonus"
+    ]
+  },
+  {
+    "id": "human-visual",
+    "level": 7,
+    "scenario": "Verify human-visual",
+    "threshold": 1,
+    "rubric": "all obligations satisfied",
+    "capture": "portrait 120x200",
+    "evidence": "human-visual-record",
+    "manual": false,
+    "exclude": "",
+    "features": [
+      "play",
+      "bonus"
+    ]
+  }
+]

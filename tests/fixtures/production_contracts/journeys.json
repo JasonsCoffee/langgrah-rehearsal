@@ -1,0 +1,250 @@
+{
+  "project": "demo",
+  "module": "base",
+  "journeys": {
+    "play": {
+      "task": "demo:1",
+      "goal": "Complete a round",
+      "end": "G"
+    },
+    "bonus": {
+      "task": "demo:2",
+      "goal": "See the bonus",
+      "end": "G"
+    }
+  },
+  "units": {
+    "A": {
+      "task": "produce shared icon",
+      "package": "build",
+      "features": [
+        "play",
+        "bonus"
+      ],
+      "path": "Runtime/A.txt",
+      "needs": {},
+      "provides": "asset:portrait",
+      "duration": 2,
+      "scope": "impl",
+      "bounds": [
+        120,
+        200
+      ],
+      "demand": {
+        "input": 60,
+        "output": 35,
+        "tools": 1,
+        "verification": 2,
+        "risk": 1,
+        "repair": 1
+      },
+      "responsibilities": [
+        "produce shared icon"
+      ]
+    },
+    "B": {
+      "task": "play a round",
+      "package": "build",
+      "features": [
+        "play"
+      ],
+      "path": "Runtime/B.txt",
+      "needs": {
+        "A": "asset:portrait"
+      },
+      "provides": "behavior:play",
+      "duration": 2,
+      "scope": "impl",
+      "bounds": [
+        120,
+        200
+      ],
+      "demand": {
+        "input": 60,
+        "output": 35,
+        "tools": 1,
+        "verification": 2,
+        "risk": 1,
+        "repair": 1
+      },
+      "responsibilities": [
+        "play a round"
+      ]
+    },
+    "C": {
+      "task": "open bonus",
+      "package": "build",
+      "features": [
+        "bonus"
+      ],
+      "path": "Runtime/C.txt",
+      "needs": {
+        "A": "asset:portrait"
+      },
+      "provides": "behavior:bonus",
+      "duration": 1,
+      "scope": "impl",
+      "bounds": [
+        120,
+        200
+      ],
+      "demand": {
+        "input": 60,
+        "output": 35,
+        "tools": 1,
+        "verification": 2,
+        "risk": 1,
+        "repair": 1
+      },
+      "responsibilities": [
+        "open bonus"
+      ]
+    },
+    "D": {
+      "task": "place controls",
+      "package": "build",
+      "features": [
+        "play",
+        "bonus"
+      ],
+      "path": "Runtime/D.txt",
+      "needs": {},
+      "provides": "spatial:layout",
+      "duration": 2,
+      "scope": "impl",
+      "bounds": [
+        120,
+        200
+      ],
+      "demand": {
+        "input": 60,
+        "output": 35,
+        "tools": 1,
+        "verification": 2,
+        "risk": 1,
+        "repair": 1
+      },
+      "responsibilities": [
+        "place controls"
+      ]
+    },
+    "E": {
+      "task": "wire placeholder",
+      "package": "build",
+      "features": [
+        "play",
+        "bonus"
+      ],
+      "path": "Runtime/E.txt",
+      "needs": {},
+      "provides": "behavior:preview",
+      "duration": 3,
+      "scope": "impl",
+      "bounds": [
+        120,
+        200
+      ],
+      "demand": {
+        "input": 60,
+        "output": 35,
+        "tools": 1,
+        "verification": 2,
+        "risk": 1,
+        "repair": 1
+      },
+      "responsibilities": [
+        "wire placeholder"
+      ]
+    },
+    "F": {
+      "task": "draw final",
+      "package": "build",
+      "features": [
+        "play",
+        "bonus"
+      ],
+      "path": "Runtime/F.txt",
+      "needs": {},
+      "provides": "asset:final",
+      "duration": 6,
+      "scope": "impl",
+      "bounds": [
+        120,
+        200
+      ],
+      "demand": {
+        "input": 60,
+        "output": 35,
+        "tools": 1,
+        "verification": 2,
+        "risk": 1,
+        "repair": 1
+      },
+      "responsibilities": [
+        "draw final"
+      ]
+    },
+    "G": {
+      "task": "integrate scene",
+      "package": "integration",
+      "features": [
+        "play",
+        "bonus"
+      ],
+      "path": "Runtime/G.txt",
+      "needs": {
+        "B": "behavior:play",
+        "C": "behavior:bonus",
+        "D": "spatial:layout",
+        "E": "behavior:preview",
+        "F": "asset:final"
+      },
+      "provides": "asset:scene",
+      "duration": 1,
+      "scope": "impl",
+      "bounds": [
+        120,
+        200
+      ],
+      "demand": {
+        "input": 60,
+        "output": 35,
+        "tools": 1,
+        "verification": 2,
+        "risk": 1,
+        "repair": 1
+      },
+      "responsibilities": [
+        "integrate scene"
+      ]
+    },
+    "H": {
+      "task": "author independent tests",
+      "package": "tests",
+      "features": [
+        "play",
+        "bonus"
+      ],
+      "path": "Tests/H.txt",
+      "needs": {},
+      "provides": "behavior:tests",
+      "duration": 1,
+      "scope": "test",
+      "bounds": [
+        120,
+        200
+      ],
+      "demand": {
+        "input": 60,
+        "output": 35,
+        "tools": 1,
+        "verification": 2,
+        "risk": 1,
+        "repair": 1
+      },
+      "responsibilities": [
+        "author independent tests"
+      ]
+    }
+  }
+}

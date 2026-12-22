@@ -1,0 +1,19 @@
+{
+  "actor": "owner",
+  "scope": "demo",
+  "source": "brief",
+  "revision": "v1",
+  "actions": {
+    "base": "approve",
+    "play": "approve",
+    "piece": "approve",
+    "move": "approve",
+    "board": "approve",
+    "stage": "approve",
+    "tap": "approve",
+    "icon": "approve",
+    "bonus": "approve",
+    "combo": "approve"
+  },
+  "supersedes": null
+}
