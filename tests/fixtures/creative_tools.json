@@ -1,0 +1,62 @@
+{
+  "isolation": {
+    "allowed": [
+      41,
+      42
+    ],
+    "denied": [
+      "write",
+      "process",
+      "network",
+      "memory",
+      "timeout"
+    ],
+    "pages": 1,
+    "seconds": 2,
+    "protected": "synthetic-canary"
+  },
+  "observation": {
+    "modes": [
+      "offline",
+      "batch",
+      "live",
+      "player"
+    ],
+    "reject": "foreign session"
+  },
+  "sourcing": {
+    "reuseCalls": 0,
+    "providers": [
+      "python",
+      "node"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "slice": [
+      0,
+      0,
+      64,
+      64
+    ],
+    "format": "rgba8",
+    "rights": "original"
+  },
+  "review": {
+    "styles": [
+      "mint",
+      "amber"
+    ],
+    "scope": "icon",
+    "limits": [
+      2,
+      120,
+      0
+    ],
+    "questions": [
+      "Approve this exact engine preview and allowed variation?",
+      "Promote this exact render after reviewing impact?"
+    ]
+  }
+}

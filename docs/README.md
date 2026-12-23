@@ -12,6 +12,7 @@ specs themselves.
 - [Production contracts](production-contracts.md) covers planning, verification and revision.
 - [Game Design Model](game-design-model.md) covers Harness inputs, decisions and scope review.
 - [Verified production artifacts](production-artifacts.md) covers publication, selective holds and escalation.
+- [Production assets](production-assets.md) covers identity, reuse and progressive inspection.
 - [Worker context](worker-context.md) covers scoped retrieval, repair formats and offline comparison.
 
 [Rehearsal next-generation framework design](superpowers/specs/2026-12-21-rehearsal-next-generation-design.md)
