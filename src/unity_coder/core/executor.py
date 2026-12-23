@@ -15,6 +15,7 @@ from .journal import run_prefix
 from .lifecycle import RunLease
 from .ownership import confined_path
 from .progress import ProgressStore
+from .resource_admission import Deferred
 from .storage import atomic_write, file_guard
 from .transitions import ArchiveConflict, REVIEW_STAGES, STAGES, TRANSITIONS, archive_name, classify, issue
 
@@ -171,6 +172,18 @@ class ProductionExecutor:
         state.pop("retire_result")
         self._write(state)
 
+    def scheduling_status(self) -> dict | None:
+        """Read only a wait belonging to the current pending operation."""
+        state = self._read()
+        path = confined_path(self.root, self.path + ".waiting")
+        if not state["pending"] or not path.is_file():
+            return None
+        record = json.loads(path.read_bytes())
+        if (record["operation"], record["revision"], record["run"]) != (
+                state["pending"], self.contract.sha256, self.run_id):
+            return None
+        return record
+
     def advance(self, expected_stage: str) -> StepResult:
         self.lease.assert_held()
         with file_guard(self.root, self.prefix + "/executor.guard"):
@@ -178,6 +191,9 @@ class ProductionExecutor:
             stage = str(state["stage"])
             if stage != expected_stage or stage not in STAGES:
                 raise ValueError("Stale executor stage")
+            if (state["pending"] and getattr(self.services, "schedule", None) is None
+                    and self.scheduling_status() is not None):
+                raise Deferred("Restore the schedule for the waiting operation")
             if "retire_result" in state:
                 self._retire(state)
             self.budget.begin_cycle(self.contract.contract_version, self.contract.sha256,
@@ -194,7 +210,15 @@ class ProductionExecutor:
                 raise ValueError("Checkpoint changed before service entry")
             with self._observe(stage):
                 service = self.services.step if fresh else self.services.reconcile
-                report = service(stage, operation)
+                try:
+                    report = service(stage, operation)
+                except Deferred as exc:
+                    record = dict(state="waiting", stage=stage, operation=operation,
+                                  run=self.run_id, revision=self.contract.sha256,
+                                  reason=str(exc), actor=exc.actor, next_action="wait")
+                    self.lease.assert_held()
+                    atomic_write(self.root, self.path + ".waiting", json.dumps(record).encode())
+                    raise
             self.lease.assert_held()
             if report.next_stage == "ended":
                 if report.result is None:

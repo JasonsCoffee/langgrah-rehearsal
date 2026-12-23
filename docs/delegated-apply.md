@@ -407,3 +407,51 @@ separately, protecting final review.
 - At a budget stop use the existing authorized extension or abandonment protocol.
   Never roll over a production allowance or infer replacement permission from a
   timeout. Changed candidates require fresh review and human acceptance.
+
+## Shared production controls
+
+Use a registered host that exposes `controls(root, change)` alongside its
+execution context manager. The trusted process returns a command handler via
+`unity_coder.production_controls.connect(root, change, binding)` or forwards
+the structured command to that handler on its authenticated worker. Hosts
+without this capability stop at discovery. Configuration alone grants no access.
+
+Build a `Binding` from the validated target, current mandate and enrolled run.
+Use a read-only ArchitectBoundary with matching invocation evidence. Supply the
+selected game, private output, protected checkouts, approved target profile and
+selectors where applicable. Inject the current worker's steering callback,
+delegated execution provider, live activity probe and per-operation permission
+check. Authenticate outside the request. Do not open execution contexts,
+initialize grants or acquire worker leases during inspection. Reconcile pending
+effects in the trusted host before allowing continuation.
+
+Readiness supplies approved provider and tool labels, availability, quota
+and provenance, and a blocking flag for required capabilities. The brief
+supplies approved inventory, exclusions, creative needs, questions,
+dependencies, estimates, risks, destinations and an optional scoped decision.
+Use the approved design model when available. Supply only disclosure-approved
+display data. Keep credentials, raw inputs and local paths out of responses.
+Controls use the existing shared ledger. Restore missing run evidence instead
+of creating a new ledger during observation.
+
+The conversational adapter is `unity_coder.production_controls.architect`.
+Pass the selected planning root, change name, operation and the same run
+fields the CLI uses. Inspect `onboard`, `plan`, `contract`, `status` and
+`usage` without a command ID. Treat a blocked response as a stop. Check the
+host registration, effective Apply route and indicated remedy before retrying.
+
+For an authorized intervention, substitute the values from the observed run.
+Use the same operation ID for a retry of the identical effect. Supply
+`--candidate` when the report identifies a candidate.
+
+```powershell
+uv run --frozen python -m unity_coder.cli control pause --root $target --change $change --run '<run>' --revision '<contract-digest>' --unit '<unit>' --operation '<pause-id>'
+uv run --frozen python -m unity_coder.cli control resume --root $target --change $change --run '<run>' --revision '<contract-digest>' --unit '<unit>' --operation '<resume-id>'
+```
+
+Omit the unit for a whole-run action. Start uses delegated Apply. Resume
+requires reconciliation and current authorization. A scoped resume releases
+the pause through the owning worker. Scope changes require revised authority.
+Cancellation stops new work and retains outstanding evidence. Inspect the
+original receipt after interruption. Never change an ID to bypass uncertainty.
+Review and delivery remain separate from these controls.

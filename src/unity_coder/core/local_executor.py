@@ -2,6 +2,8 @@
 
 from collections.abc import Callable, Mapping
 from .resume import Resources, Recovery
+from .production_scheduling import Schedule
+from .resource_admission import Deferred
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
@@ -86,7 +88,9 @@ class LocalExecutionServices:
                  review_package: Callable[[VerificationRequest], ReviewPackage] | None = None,
                  resume_resources: Callable[[], Resources] | None = None,
                  recovery: Recovery | None = None,
-                 repair_workers: CodingWorkers | None = None) -> None:
+                 repair_workers: CodingWorkers | None = None,
+                 schedule: Schedule | None = None) -> None:
+        self.schedule = schedule
         if repair_workers is not None and (getattr(repair_workers,"scope_for",None) is None
                                            or getattr(workers,"scope_for",None) is not None):
             raise Denied("Mixed mode needs a legacy worker and a scoped repair worker")
@@ -301,6 +305,9 @@ class LocalExecutionServices:
 
     def step(self, stage: str, operation_id: str) -> StepResult:
         self.preflight()
+        if self.schedule and (self.schedule.run, self.schedule.revision) != (
+                self.manager.run_id, self.contract.sha256):
+            raise Deferred("Restore the authorized schedule")
         if self.authority and getattr(self.workers, "judge_calls", None) is not None:
             self.budget.require_final(self.workers.token_budgets.final_review)
         self.manager._assert_handle(self.integration,"integration")
@@ -442,6 +449,16 @@ class LocalExecutionServices:
     def _code(self, group: tuple[str,...], stage: str, operation: str) -> None:
         if not group:
             raise ValueError("No schedulable coding units")
+        if self.schedule is None:
+            self._run_group(group, stage, operation, lambda: None)
+            return
+        plan = self.effects.read("code-" + operation)
+        revision = plan["base"] if plan else git(self.integration.path, "rev-parse", "HEAD").decode().strip()
+        with self.schedule.reserve(group, stage, revision, operation) as check:
+            self._run_group(group, stage, operation, check)
+
+    def _run_group(self, group: tuple[str, ...], stage: str, operation: str,
+                   check: Callable[[], None]) -> None:
         repairs = {u:self.state.get("repairs", {}).get(u, []) for u in group}
         self.effects.repair_plan("repair-"+operation, repairs)
         routes = {uid:"compact-v1" for uid in group if (
@@ -495,6 +512,7 @@ class LocalExecutionServices:
         def generate(unit_id: str):
             unit = self.tdd.units[unit_id]
             self._check_cancel()
+            check()
             self.activity[unit_id]=stage+'_coding'
             if self.authority:
                 self.authority.require(Request("coder", unit_id, "work", stage, self.integration.branch),
@@ -566,6 +584,7 @@ class LocalExecutionServices:
                         raise Denied("Unexpected scoped route")
                     patch=workers.code(unit,stage,context,feedback,token)
                 return {'files':{p:v.hex() for p,v in patch.files.items()},'reason':patch.reason}
+            check()
             saved=self.effects.call('worker-'+token,identity,invoke)
             patch=WorkerPatch({p:bytes.fromhex(v) for p,v in saved['files'].items()},saved['reason'])
             self.tdd.validate_patch(unit_id,patch.files)
@@ -604,6 +623,7 @@ class LocalExecutionServices:
             return result
         self.state["patches"] = retained
         admitted: set[str] = set()
+        check()
         with ThreadPoolExecutor(max_workers=len(group),thread_name_prefix="coding-unit") as pool:
             futures = [pool.submit(generate,unit_id) for unit_id in group]
             blocked = None
@@ -670,8 +690,17 @@ class LocalExecutionServices:
         prior_activity=dict(self.activity)
         self.activity.update({u:'verifying' for u in self.state['group']})
         try:
-            saved=self.effects.call('verify-'+operation,{'request':json.loads(json.dumps(asdict(request)))},
-                lambda:asdict(self.verifier(request,self.integration.path,patches)))
+            def invoke() -> dict:
+                return asdict(self.verifier(request, self.integration.path, patches))
+
+            key = "verify-" + operation
+            binding = {"request": json.loads(json.dumps(asdict(request)))}
+            if self.schedule is None or (previous and "result" in previous):
+                saved = self.effects.call(key, binding, invoke)
+            else:
+                with self.schedule.reserve(("verifier",), "verify", revision, operation) as check:
+                    check()
+                    saved = self.effects.call(key, binding, invoke)
             evidence = _verification(saved)
         finally:
             self.active_verification = None
@@ -1138,6 +1167,20 @@ class LocalExecutionServices:
             pending = tuple(u for u in self.tdd.units if self.tdd.state(u).stage == 'pending_shared_verification')
             pending_patches = dict(self.state['patches']) if pending else {}
             group = tuple(u for u in self.state["group"] if self.tdd.state(u).stage == "green_coding") or ready_units(self.tdd)
+            if self.schedule:
+                prior = self.effects.read("code-" + operation)
+                if prior:
+                    group = tuple(prior["group"])
+                else:
+                    revision = git(self.integration.path, "rev-parse", "HEAD").decode().strip()
+                    ready = tuple(uid for uid in group if not self.authority
+                                  or self.authority.status(uid) == "active")
+                    selected, held = self.schedule.choose(ready, "green", revision)
+                    if not selected:
+                        reason = "; ".join(f"{k}: {v}" for k, v in held.items())
+                        raise Deferred(reason or "Check unit authority and dependencies",
+                                       "owner" if not ready else "host")
+                    group = selected
             for unit_id in group:
                 if self.tdd.state(unit_id).stage == "red_evidenced":
                     self.tdd.begin(unit_id)

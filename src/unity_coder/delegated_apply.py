@@ -190,13 +190,24 @@ def dispatch(root: Path, change: str, host: Host | None = None, *, resume: bool 
         executor.validate_entry(resume=resume)
         # Installed production hosts must bind explicit run authority. A directly
         # injected local host remains the trusted offline integration seam.
+        from .core.production_scheduling import Schedule
+        from .core.resource_admission import Deferred
+
+        schedule = getattr(executor.services, "schedule", None)
+        if schedule is None and executor.scheduling_status() is not None:
+            raise ApplyBlocked("Restore the schedule for the waiting operation")
+        if schedule is not None and (not isinstance(schedule, Schedule)
+                or schedule.run != executor.run_id or schedule.revision != executor.contract.sha256):
+            raise ApplyBlocked("Restore the schedule for the selected run and contract")
         gate = getattr(executor.services, "authority", None)
         workers = getattr(executor.services, "workers", None)
         clients = [getattr(workers, name, None) for name in ("coder", "judge_calls")]
-        if resume and any(client is not None for client in clients):
+        if any(client is not None for client in clients):
+            if schedule is None:
+                raise ApplyBlocked("Supply a trusted production schedule before paid dispatch")
             if any(not getattr(client, "route", None) for client in clients if client is not None):
-                raise ApplyBlocked("Bind current subscription routes before paid recovery")
-            if not getattr(executor.services, "resume_resources", None):
+                raise ApplyBlocked("Bind current subscription routes before paid dispatch")
+            if resume and not getattr(executor.services, "resume_resources", None):
                 raise ApplyBlocked("Supply trusted verifier resource observations")
             coder, judge = clients
             if coder and judge and coder.client.config.model == judge.client.config.model:
@@ -224,7 +235,13 @@ def dispatch(root: Path, change: str, host: Host | None = None, *, resume: bool 
                              operation_id=change, identity=executor.contract.sha256, replay=True)
                 return gate.status("*") == "active"
             return resume_local(boundary, executor, authorize=authorize)
-        return invoke_local(boundary, executor)
+        try:
+            return invoke_local(boundary, executor)
+        except Deferred:
+            pending = executor.scheduling_status()
+            if pending is None:
+                raise
+            return pending
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -8,6 +8,7 @@ from pathlib import Path
 from .contracts import Contract
 from .execution_ledger import digest, encode, requires_review
 from .executor import ProductionExecutor
+from .resource_admission import Deferred
 from .transitions import ArchiveConflict, _binding, _receipt_name, classify
 from .ownership import confined_path
 from .storage import atomic_write, file_guard
@@ -188,6 +189,8 @@ def run_worker(worker: ProductionExecutor | None, *, authorize: Callable[[str], 
             if confined_path(worker.root, worker.prefix + "/cancel.json").exists():
                 return waiting("Reconcile requested cancellation", "host", stage)
             worker.advance(stage)
+    except Deferred as exc:
+        return worker.scheduling_status() or waiting(str(exc), exc.actor, stage)
     except ArchiveConflict:
         return waiting("Reconcile the stopped result and archive", "host", stage)
     except (ValueError, RuntimeError, OSError, KeyError, IndexError, TypeError):

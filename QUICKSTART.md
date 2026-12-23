@@ -303,6 +303,27 @@ own preflight, materialization and human-authentication integration.
 
 ## 5. Progress and review
 
+### Switch between the Architect and CLI
+
+For a configured target with a [control-enabled host](docs/delegated-apply.md#shared-production-controls),
+use the existing planning worktree and its registered run. The following
+operations only inspect the run.
+
+```powershell
+$target = (Resolve-Path -LiteralPath '<planning-worktree>').Path
+$change = '<change-name>'
+uv run --frozen python -m unity_coder.cli control onboard --root $target --change $change
+uv run --frozen python -m unity_coder.cli control plan --root $target --change $change
+uv run --frozen python -m unity_coder.cli control status --root $target --change $change
+uv run --frozen python -m unity_coder.cli control usage --root $target --change $change
+```
+
+Ask the Architect to inspect the same change or use `control contract` for the
+authorized unit summary. Match the run and revision before switching clients.
+Read the current actor and next action. A resource wait, a stale heartbeat and
+a human decision require different responses. A missing quota means unknown.
+The original file-based status command remains available below.
+
 Inspect supported command arguments without contacting models or Unity:
 
 ```powershell

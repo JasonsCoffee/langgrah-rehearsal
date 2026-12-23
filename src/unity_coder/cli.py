@@ -61,6 +61,12 @@ def resume_local(boundary: ArchitectBoundary, executor: ProductionExecutor, *,
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    control = commands.add_parser("control", allow_abbrev=False)
+    control.add_argument("action")
+    control.add_argument("--root", type=Path, required=True)
+    control.add_argument("--change", required=True)
+    for field in ("run", "revision", "operation", "candidate", "unit"):
+        control.add_argument("--" + field, default="*" if field == "unit" else "")
     for name in ("export-context", "status"):
         command = commands.add_parser(name)
         command.add_argument("--root", type=Path, required=True, help="Existing selected planning root")
@@ -74,6 +80,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             command.add_argument("--adapter", choices=["unity"], required=True)
             command.add_argument("--case-sensitive", action="store_true")
     args = parser.parse_args(argv)
+    if args.command == "control":
+        from .production_controls import architect
+        result = architect(args.root, args.change, args.action, run=args.run, revision=args.revision,
+                           operation=args.operation, candidate=args.candidate, unit=args.unit)
+        print(json.dumps(result, sort_keys=True))
+        return 2 if result["state"] == "blocked" else 0
     try:
         instructions = _object(json.loads(confined_path(args.root, args.instructions).read_bytes()))
         sources = _object(json.loads(confined_path(args.root, args.sources).read_bytes()))
