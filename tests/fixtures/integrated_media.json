@@ -1,0 +1,213 @@
+{
+  "schema": 1,
+  "reference": {
+    "candidate": "deb527519c995e57f5986c832ef7580ab19cc7dd20f3689db8741f720673b449",
+    "handoff": "81f5d8c1a5cdd645885c3b954697cfaeb2498584d78b611ed1022c6d9f6be992",
+    "policy": "Owner-approved control per host, locale and state. Only declared trials may differ. Require distinct sessions for repeats."
+  },
+  "hosts": [
+    "live",
+    "player"
+  ],
+  "locales": [
+    "en",
+    "de"
+  ],
+  "scene": "Assets/Study.unity",
+  "resolution": [
+    960,
+    600
+  ],
+  "camera": [
+    0,
+    1.54,
+    -7
+  ],
+  "ortho": 2.08,
+  "lighting": "studio-v1",
+  "render": "built-in",
+  "seed": 17,
+  "color": "RGB24-sRGB-top-left",
+  "times": [
+    0,
+    0.25,
+    0.5,
+    0.75,
+    1,
+    1.25,
+    1.5,
+    1.75,
+    2
+  ],
+  "angles": [
+    0,
+    15,
+    60,
+    110,
+    130,
+    110,
+    60,
+    15,
+    0
+  ],
+  "maxTimeError": 0.065,
+  "maxContactMetres": 0.02,
+  "maxRootMetres": 0.03,
+  "maxAngleError": 2,
+  "event": 1,
+  "cueSeconds": 0.25,
+  "regions": {
+    "face": [
+      200,
+      122,
+      208,
+      130
+    ],
+    "action": [
+      602,
+      320,
+      234,
+      62
+    ],
+    "feet": [
+      185,
+      447,
+      260,
+      95
+    ]
+  },
+  "globalMinSimilarity": 0.96,
+  "repeatMinSimilarity": 0.995,
+  "pixelThreshold": 24,
+  "maxChangedFraction": {
+    "face": 0.06,
+    "action": 0.025,
+    "feet": 0.025
+  },
+  "textSlackPx": 1,
+  "defectInterval": [
+    0.75,
+    1.25
+  ],
+  "journey": {
+    "initial": "rest",
+    "steps": [
+      "preview",
+      "confirm",
+      "preview",
+      "cancel",
+      "restart"
+    ],
+    "pending": [
+      "wave",
+      null,
+      "rest",
+      null,
+      null
+    ],
+    "confirmed": [
+      "rest",
+      "wave",
+      "wave",
+      "wave",
+      "wave"
+    ],
+    "display": [
+      "wave",
+      "wave",
+      "rest",
+      "wave",
+      "wave"
+    ]
+  },
+  "performance": {
+    "device": "NVIDIA GeForce GTX 1080 with Max-Q Design",
+    "api": "Direct3D12",
+    "quality": "built-in, no shadows, no MSAA, 960x600 offscreen camera",
+    "vsync": 0,
+    "fps": 60,
+    "warmup": 60,
+    "frames": 180,
+    "repeats": 2,
+    "percentile": 95,
+    "method": "nearest-rank",
+    "units": "ms",
+    "ceiling": {
+      "live": 50,
+      "player": 33.3
+    },
+    "faultMs": 75,
+    "faultEvery": 5,
+    "workload": "two-second greeting loop without readbacks or capture writes"
+  },
+  "rubric": {
+    "weights": {
+      "readability": 0.25,
+      "composition": 0.25,
+      "motionClarity": 0.25,
+      "consistency": 0.25
+    },
+    "minimum": 1,
+    "maximum": 5,
+    "anchors": {
+      "1": "Confusing or visibly broken",
+      "3": "Usable with a visible limitation",
+      "5": "Clear and consistent across both locales and targets"
+    },
+    "mandatory": [
+      "provenance",
+      "local checks",
+      "motion",
+      "binding",
+      "journeys",
+      "performance",
+      "independent review"
+    ],
+    "higherScoreOverridesFailure": false
+  },
+  "metrics": {
+    "duplicates": "submitted",
+    "upheld": "adjudicated",
+    "disputed": "adjudicated",
+    "actionable": "assessed",
+    "escaped": "known defects in the follow-up window",
+    "unobserved": null
+  },
+  "controls": {
+    "preview": [
+      602,
+      320,
+      234,
+      62
+    ],
+    "confirm": [
+      578,
+      395,
+      130,
+      48
+    ],
+    "cancel": [
+      722,
+      395,
+      130,
+      48
+    ],
+    "locale": [
+      602,
+      450,
+      234,
+      38
+    ]
+  },
+  "capturePolicy": "Fixed pose samples at specified times plus continuous runtime event observation. Global similarity is one minus mean absolute channel difference divided by 255. A changed pixel exceeds the channel threshold on any channel.",
+  "eventUnits": "seconds from DSP start",
+  "maxCueError": 0.065,
+  "maxDurationError": 0.01,
+  "minFaceCoverage": 0.94,
+  "coverage": "fraction of reference face pixels within channel tolerance",
+  "units": "global similarity and regional unchanged coverage higher is better, changed fraction lower is better, bounds in pixels, time in seconds",
+  "labels": {
+    "en": "Wave",
+    "de": "Winken"
+  }
+}

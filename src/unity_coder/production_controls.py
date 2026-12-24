@@ -12,6 +12,15 @@ from .core.production_controls import Binding, Blocked, Command, WRITES, milesto
 from .core.execution_ledger import digest, encode
 from .core.ownership import confined_path
 from .core.storage import atomic_write, file_guard
+from .production_retention import Store
+
+
+def retain_decision(store: "Store", revision: str, decision: str, accepted: bool,
+                    authenticate: Callable[[str, str, str, str, str, bool], bool]) -> None:
+    """Host-only projection of a recorded decision. Never expose acceptance as a worker command."""
+    if authenticate(store.project, store.run, store.actor, revision, decision, accepted) is not True:
+        raise Blocked("Verify the original owner decision and its exact revision.")
+    store.decision(revision, decision, accepted)
 
 
 def blocked(remedy: str) -> dict:

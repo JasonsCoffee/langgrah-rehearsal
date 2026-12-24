@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "character": "Pip",
+  "locales": [
+    "en",
+    "de"
+  ],
+  "labels": [
+    "Wave",
+    "Winken"
+  ],
+  "resolution": [
+    960,
+    600
+  ],
+  "camera": [
+    0,
+    1.54,
+    -7
+  ],
+  "ortho": 2.08,
+  "lighting": "studio-v1",
+  "render": "built-in",
+  "seed": 17,
+  "poses": [
+    "rest",
+    "greet"
+  ],
+  "times": [
+    0,
+    0.25,
+    0.5,
+    0.75,
+    1,
+    1.25,
+    1.5,
+    1.75,
+    2
+  ],
+  "angles": [
+    0,
+    15,
+    60,
+    110,
+    130,
+    110,
+    60,
+    15,
+    0
+  ],
+  "event": 1,
+  "rate": 48000,
+  "duration": 0.25,
+  "timingTolerance": 0.065,
+  "contact": 0.02,
+  "displacement": 0.03,
+  "angleTolerance": 2,
+  "boundsTolerance": 0.005,
+  "normalTolerance": 0.002,
+  "uvTolerance": 0.0001,
+  "shader": "Standard",
+  "formats": [
+    "pip-1",
+    "png",
+    "pcm16"
+  ],
+  "faults": [
+    "missing material",
+    "texture",
+    "shader",
+    "binding",
+    "rig",
+    "foot",
+    "root",
+    "overflow",
+    "occlusion",
+    "audio",
+    "session"
+  ],
+  "approvals": [
+    "direction",
+    "replacement",
+    "composition"
+  ]
+}
