@@ -41,7 +41,8 @@ def source(project: Path) -> bytes:
                       sort_keys=True).encode()
 
 
-def stage(root: Path, target: Path, original: Path, pool: Pool, faulty: bool) -> None:
+def stage(root: Path, target: Path, original: Path, pool: Pool, faulty: bool,
+          fixtures: Path = FIX, prefab: bytes | None = None) -> None:
     project = target/"Study"
     target.mkdir()
     key = UnityAdapter().normalise_path("Study/Assets/Study.unity")
@@ -61,6 +62,8 @@ def stage(root: Path, target: Path, original: Path, pool: Pool, faulty: bool) ->
         for name in ("Assets", "Packages", "ProjectSettings"):
             shutil.copytree(original/"Study"/name, project/name)
         assets = project/"Assets"
+        if prefab is not None:
+            (assets/"Pip.prefab").write_bytes(prefab)
         panel = assets/"PipPanel.cs"
         text = panel.read_text().split("    IEnumerator Start()")[0]
         text = text.replace("public class PipPanel", "public partial class PipPanel")
@@ -68,7 +71,7 @@ def stage(root: Path, target: Path, original: Path, pool: Pool, faulty: bool) ->
         text = text[:text.index("        if(!automated && Input")] + text[text.index("        if(!running) return;"):]
         panel.write_text(text+"}\n")
         for file in ("Journey.cs", "Measure.cs"):
-            code = (FIX/file).read_text()
+            code = (fixtures/file).read_text()
             if not faulty:
                 code = code.replace("trial=int.Parse(args[4]);", "trial=0;")
             (assets/file).write_text(code)
@@ -208,12 +211,12 @@ def journey(target: Path, host: str, profile: dict) -> dict:
     return dict(failures=failures, rows=rows, launches=launches, receipts=receipts)
 
 
-def timing(target: Path, host: str, profile: dict, trial: int) -> dict:
+def timing(target: Path, host: str, profile: dict, trial: int, size_index: int = 0) -> dict:
     from unity_coder.core.integrated_journey import measured
     if trial not in (0, 5):
         raise ValueError("Wrong timing workload")
     cfg = confirm(target)
-    session, seal = run(target, host, "performance", trial, 0, uuid4().hex)
+    session, seal = run(target, host, "performance", trial, size_index, uuid4().hex)
     row = replay(target, session, seal)
     raw = json.loads((target/session/"timing.json").read_bytes())
     policy = profile["performance"]

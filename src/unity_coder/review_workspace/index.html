@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rehearsal · Candidate review</title>
+<link rel="stylesheet" href="/review.css">
+<header><div class="brand"><i>R</i> Rehearsal</div><span>Production &nbsp; / &nbsp; Candidate review</span>
+<button id="refresh">Refresh</button></header>
+<main>
+<p id="error" role="alert"></p>
+<div id="work" hidden>
+<div class="row"><div><small id="run"></small><h1 id="title"></h1></div>
+<div class="row"><strong id="state"></strong><button id="launch" class="primary">▶ &nbsp; Launch player</button></div></div>
+<div class="meta" id="capacity"></div>
+<section class="stage">
+<div class="row selectors">
+<label>Asset<select id="asset"></select></label>
+<label>Target<select id="host"></select></label>
+<label>Capture<select id="size"></select></label>
+<label>Locale<select id="locale"></select></label>
+<span id="match"></span>
+</div>
+<div class="grid">
+<article><div class="row"><select aria-label="Reference revision" id="left"></select><code id="leftid"></code></div>
+<div class="screen"><img id="before" alt="Selected original reference"></div></article>
+<article><div class="row"><select aria-label="Candidate revision" id="right"></select><code id="rightid"></code></div>
+<div class="screen"><img id="after" alt="Selected candidate"></div></article>
+</div>
+<div class="row transport"><button id="play">▶ Play</button><button id="prev" aria-label="Previous sample">‹</button>
+<input id="time" type="range" min="0" value="0" step="1" aria-label="Sample">
+<button id="next" aria-label="Next sample">›</button><output id="stamp"></output><button id="native">1:1 pixels</button></div>
+<p id="metrics"></p>
+</section>
+<div class="grid lower"><section><small id="guide-label">PLAYTEST</small><h2>Guided journey</h2><ol id="steps"></ol><p id="limitations"></p></section>
+<section><small>REVIEW</small><h2 id="pending"></h2><p id="checks"></p>
+<label id="decision-note">Decision note<input id="note" maxlength="400" placeholder="Requested change or permitted limitation"></label>
+<div class="row actions" id="actions"></div><p role="status" id="notice"></p></section></div>
+<details><summary>Revision history and resource details</summary><pre id="history"></pre></details>
+</div></main>
+<script src="/review.js"></script></html>

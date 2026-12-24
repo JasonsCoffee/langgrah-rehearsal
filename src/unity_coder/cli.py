@@ -61,8 +61,14 @@ def resume_local(boundary: ArchitectBoundary, executor: ProductionExecutor, *,
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    review = commands.add_parser("review", allow_abbrev=False)
+    review.add_argument("action", choices=("inspect", "launch", "request_changes", "reject",
+                                           "behavior", "visual", "defer"))
+    review.add_argument("--stamp")
+    review.add_argument("--operation")
+    review.add_argument("--note", default="")
     control = commands.add_parser("control", allow_abbrev=False)
-    control.add_argument("action")
+    control.add_argument("action", help="Host operation, including read-only review")
     control.add_argument("--root", type=Path, required=True)
     control.add_argument("--change", required=True)
     for field in ("run", "revision", "operation", "candidate", "unit"):
@@ -80,6 +86,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             command.add_argument("--adapter", choices=["unity"], required=True)
             command.add_argument("--case-sensitive", action="store_true")
     args = parser.parse_args(argv)
+    if args.command == "review":
+        import os
+        from .playable_review import local_request
+        if args.action != "inspect" and not (args.stamp and args.operation):
+            parser.error("Supply --stamp and --operation for explicit effects")
+        try:
+            session = json.loads(Path(os.environ["REVIEW_SESSION"]).read_bytes())
+            request = dict(action=args.action, stamp=args.stamp, operation=args.operation, note=args.note)
+            result = local_request(session["port"], session["token"], request)
+        except (ValueError, KeyError, TypeError, OSError):
+            parser.error("Reopen the private review session and refresh authority")
+        print(json.dumps(result, sort_keys=True))
+        return 0
     if args.command == "control":
         from .production_controls import architect
         result = architect(args.root, args.change, args.action, run=args.run, revision=args.revision,

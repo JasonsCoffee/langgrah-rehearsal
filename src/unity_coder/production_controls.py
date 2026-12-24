@@ -33,7 +33,7 @@ def connect(root: Path, change: str, binding: Binding) -> Callable[[Command], di
         try:
             binding.validate(root, change, cmd)
             b = binding.boundary
-            if cmd.action in ("onboard", "start", "resume"):
+            if cmd.action in ("onboard", "start", "resume", "review"):
                 try:
                     raw = api.instructions(root, change)
                     actual = discover_context(root, raw, sources={})
@@ -47,6 +47,11 @@ def connect(root: Path, change: str, binding: Binding) -> Callable[[Command], di
                     return dict(readiness, run=b.run_id, revision=b.contract.sha256, state="onboard")
                 if not readiness["ready"]:
                     raise Blocked(readiness["remedy"])
+            if cmd.action == "review":
+                from .core.control_observation import review_snapshot
+                snapshot = review_snapshot(binding, cmd.candidate)
+                binding.validate(root, change, cmd)
+                return snapshot
             return operate(binding, cmd)
         except Blocked as exc:
             return blocked(str(exc))

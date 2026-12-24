@@ -20,6 +20,9 @@ dev = ["pytest>=9,<10"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+unity_coder = ["review_workspace/*.html", "review_workspace/*.css", "review_workspace/*.js"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

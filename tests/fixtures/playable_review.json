@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "hosts": [
+    "live",
+    "player"
+  ],
+  "locales": [
+    "en",
+    "de"
+  ],
+  "sizes": [
+    [
+      960,
+      600
+    ],
+    [
+      1280,
+      800
+    ]
+  ],
+  "times": [
+    0,
+    0.25,
+    0.5,
+    0.75,
+    1,
+    1.25,
+    1.5,
+    1.75,
+    2
+  ],
+  "gain": [
+    0.05,
+    0.08
+  ],
+  "footPixels": 2,
+  "contactMetres": 0.02,
+  "marginPixels": 8,
+  "performance": {
+    "device": "NVIDIA GeForce GTX 1080 with Max-Q Design",
+    "api": "Direct3D12",
+    "quality": "built-in, no shadows, no MSAA, selected native size",
+    "vsync": 0,
+    "fps": 60,
+    "warmup": 60,
+    "frames": 180,
+    "repeats": 2,
+    "percentile": 95,
+    "method": "nearest-rank",
+    "units": "ms",
+    "ceiling": {
+      "live": 50,
+      "player": 33.3
+    },
+    "faultMs": 75,
+    "faultEvery": 5,
+    "workload": "two-second greeting loop without readbacks or capture writes"
+  },
+  "limits": "For each target and native size use 60 warm-up then two 180-frame windows at respective resolution. Timing is measured separately from capture.",
+  "permissions": [
+    "inspect",
+    "launch",
+    "request_changes",
+    "reject",
+    "defer",
+    "behavior",
+    "visual"
+  ],
+  "required": [
+    "framing",
+    "motion",
+    "contact",
+    "binding",
+    "journeys",
+    "performance",
+    "independent"
+  ],
+  "review": {
+    "model": "gpt-6.2-sol",
+    "reserved": 1,
+    "apiFallback": false
+  },
+  "source": "9c4aff2248d5920d6225455e010bd25c512ac762efd72c9372958de538966a28",
+  "build": "a6ba0e8443e0f77709aa5f0c1f3ce8d8b8e16e8ae1f7d24549626e58856503ee",
+  "hostSeal": "615cf2ccf84362e1519bb5c168d1e2a06e6475cad136f0d52eb3bc0321d53238",
+  "m08profile": "0865b8a25c7bfab976cbda0280809d395853bbd0e284bc87ae5a71899c5f8384"
+}

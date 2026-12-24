@@ -168,3 +168,18 @@ digest detects mismatches within trusted storage. The host must protect
 the records from unauthorized writes. For rollback, quiesce owned workers
 and preserve all decisions and accounting. Keep affected runs paused if
 the previous validator cannot enforce the same transition checks.
+
+## Controlled delivery
+
+Private records in the run's delivery directory use format_version 1 independently of contract_version. Identity pins are SHA-256 of canonical records. The trusted host protects originals, policy and operation records outside worker access.
+
+| Family | Read | Resume or reuse | Migration |
+| --- | --- | --- | --- |
+| Existing invocation, final review and scoped decision records | Original readers and retained history under current rights | Require exact pass, applicable contract chain, current policy and complete votes | No inferred or synthesized decision |
+| Reconciliation and Verify v1 | Compare source hashes and full proof | Only matching intent and exact task locations | None |
+| Archive plan, sync and move intents, historical receipt v1 | Check independently held plan pin, object hashes and archived files | Only a proven transition under current grants | None |
+| Feature intent and receipt v1 | Check exact repository, base, operation, completion and witness | Reconcile one effect or hold ambiguity | None |
+| Legacy runs without delivery records | Existing history remains readable through original readers | No implicit delivery rights | Fresh verification required |
+| Unknown versions, missing inputs or truncated records | Report unavailable proof and preserve originals | No dispatch, transfer, renewal or silent repair | Unsupported |
+
+No format conversion occurs. If a future migration is required, use a separately reviewed reversible copy. For rollback disable new operations, retain the source inventories, prior refs, receipts and accounting. Never force a ref back over later work.

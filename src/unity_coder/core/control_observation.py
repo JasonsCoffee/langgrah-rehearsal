@@ -94,6 +94,23 @@ def _snapshot(binding: Binding) -> dict:
     return show("ready", "resume" if checkpoint.is_file() else "start", "host", "Check current authority.")
 
 
+def review_snapshot(binding: Binding, candidate: str) -> dict:
+    """Read the host's approved projection across a stable observation interval."""
+    from .playable_review import capacity
+    for _ in range(3):
+        view = _snapshot(binding)
+        if candidate and candidate != view.get("candidate"):
+            raise Blocked("Refresh the selected review revision.")
+        def details() -> dict:
+            if binding.review is None:
+                return dict(history=[], pending=[], assets=[], available=False)
+            return binding.review(dict(view))
+        review = details()
+        if review == details() and view == _snapshot(binding):
+            return dict(view, review=review, capacity=capacity(view["usage"]))
+    raise Blocked("Refresh the changed review evidence.")
+
+
 def observe(binding: Binding) -> dict:
     """Retry concurrent publication without acquiring locks or writing a projection."""
     for _ in range(3):

@@ -8,6 +8,8 @@ from .core.architect_boundary import _relative
 from .core.contracts import _object, _text
 from .core.final_review import read_final, validate_review
 from .core.journal import run_prefix
+from .core.lifecycle import RunLifecycle
+from .core.review import ReviewGate
 from .core.ownership import confined_path
 from .core.workspaces import git
 
@@ -17,7 +19,7 @@ def _check(condition: bool, reason: str) -> None:
         raise ValueError(reason)
 
 
-def _planning(root: Path, raw: dict, context: dict) -> set[str]:
+def _planning(root: Path, raw: dict, context: dict, *, pending: bool = False) -> set[str]:
     """Permit only checkbox reconciliation, preserving exact planning bytes otherwise."""
     _check(raw["schemaName"] == context["schema"] and raw["changeName"] == context["change"],
            "Planning identity changed")
@@ -25,14 +27,20 @@ def _planning(root: Path, raw: dict, context: dict) -> set[str]:
     _check(bool(tasks) and len(tasks) == len(raw["tasks"]), "Task list changed")
     edits: dict[str, set[int]] = {}
     refs = set()
+    locations = set()
+    _check(not raw.get("unavailableTrackingFiles"), "Incomplete task discovery")
     for old, current in zip(tasks, raw["tasks"], strict=True):
         path = _relative(root, current["sourcePath"])
         ref = context["change"] + ":" + current["id"]
-        _check(current["done"] is True and old["task_ref"] == ref and old["source_path"] == path
+        key = path, current["line"]
+        _check(ref not in refs and key not in locations, "Duplicate planning task")
+        locations.add(key)
+        _check((current["done"] is True or (pending and not old["done"] and current["done"] is False))
+               and old["task_ref"] == ref and old["source_path"] == path
                and old["description"] == current["description"] and old["line"] == current["line"],
                "Task identity or progress changed")
         refs.add(ref)
-        if not old["done"]:
+        if not old["done"] and current["done"]:
             edits.setdefault(path, set()).add(old["line"])
     artifacts = context["artifacts"]
     _check(set(artifacts) == set(raw["contextFiles"]), "Planning artifacts changed")
@@ -52,6 +60,12 @@ def _planning(root: Path, raw: dict, context: dict) -> set[str]:
 
 
 def verify(root: Path, raw: dict, state: Path, run_id: str, candidate: Path) -> dict:
+    return accepted_pass(root, raw, state, run_id, candidate, pending=False)
+
+
+def accepted_pass(root: Path, raw: dict, state: Path, run_id: str, candidate: Path,
+                  *, pending: bool) -> dict:
+    """Only Architect preflight can inspect an accepted pass before reconciliation."""
     prefix = run_prefix(run_id)
 
     def read(path: str) -> dict:
@@ -62,6 +76,8 @@ def verify(root: Path, raw: dict, state: Path, run_id: str, candidate: Path) -> 
     review = read(prefix + "/review.json")
     request = review["request"]
     version = request["contract_version"]
+    _check(all(type(row.get("format_version")) is int and row["format_version"] == 1
+               for row in (invocation, result)), "Unsupported verification record")
     for record in (invocation, result, request):
         _check(record["run_id"] == run_id and record["contract_version"] == version
                and record["contract_sha256"] == request["contract_sha256"], "Run identity changed")
@@ -76,7 +92,24 @@ def verify(root: Path, raw: dict, state: Path, run_id: str, candidate: Path) -> 
            and git(candidate, "rev-list", "--parents", "-n", "1", "HEAD").decode().split() == [head, parent]
            and set(git(candidate, "diff", "--name-only", parent, head).decode().splitlines()) <= {"AGENTS.md"},
            "Wrong or modified completion tree")
-    tasks = _planning(root, raw, invocation["context"])
+    package = review.get("package", {})
+    if package or "format_version" in review or review.get("required_decisions"):
+        required = ("behavior", "visual") if package.get("scope") == "visual" else ("code",)
+        if package:
+            _check(package.get("request") == request and package.get("scope") in ("code", "visual"),
+                   "Review package changed")
+        life = RunLifecycle(state, run_id, contract_version=version,
+                            contract_sha256=request["contract_sha256"])
+        ReviewGate(life, authenticate_human=lambda _: None,
+                   required_decisions=required).check_scope(review, complete=True)
+        votes = review["decisions"]
+        _check(len(votes) == len(review["required_decisions"])
+               and set(votes) == set(review["required_decisions"])
+               and set(votes) <= {"visual", "behavior", "code"}
+               and all(_text(v["reviewer"]) and not v["findings"] for v in votes.values())
+               and review["reviewer"] in {v["reviewer"] for v in votes.values()},
+               "Invalid decision scope")
+    tasks = _planning(root, raw, invocation["context"], pending=pending)
     base = prefix + f"/services-v{version}"
     operation = request["request_id"]
     tests_ref = base + "/evidence/" + operation + ".json"
@@ -89,7 +122,8 @@ def verify(root: Path, raw: dict, state: Path, run_id: str, candidate: Path) -> 
            "Full-suite evidence missing")
     receipt = read_final(state, (tests_ref, refs[1]), request)
     identity = receipt["identity"]
-    _check(identity["request"] == request and {t["task_ref"] for t in identity["tasks"]} == tasks,
+    _check(identity["request"] == request and len(identity["tasks"]) == len(tasks)
+           and {t["task_ref"] for t in identity["tasks"]} == tasks,
            "Judge coverage differs from OpenSpec tasks")
     record = receipt["result"]
     validate_review(record, tasks, set())

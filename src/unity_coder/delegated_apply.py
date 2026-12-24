@@ -130,7 +130,18 @@ def configure(root: Path) -> None:
             path.write_bytes(data)
 
 
-def instructions(root: Path, change: str, *, verifying: bool = False) -> dict[str, object]:
+def delivery(config: dict, action: str, **options: object) -> dict:
+    """Host API. Only the trusted installation constructs config and its authenticators."""
+    from .delivery_planning import Session
+    try:
+        return Session(**config).perform(action, **options)
+    except (TypeError, KeyError, IndexError, AttributeError, OSError, RuntimeError,
+            subprocess.SubprocessError) as exc:
+        raise ValueError("Delivery held. Check host binding, evidence and operation state.") from exc
+
+
+def instructions(root: Path, change: str, *, verifying: bool = False,
+                 reconciling: bool = False) -> dict[str, object]:
     root = _target(root)
     if "/" in portable_path(change) or change.startswith("-"):
         raise ApplyBlocked("Expected one change name")
@@ -143,7 +154,7 @@ def instructions(root: Path, change: str, *, verifying: bool = False) -> dict[st
         timeout=45, env={**os.environ, "OPENSPEC_TELEMETRY": "0"})
     raw = _object(json.loads(proc.stdout))
     schema = raw.get("schemaName")
-    if verifying:
+    if verifying or (reconciling and raw.get("state") == "all_done"):
         if (raw.get("changeName") != change or schema not in SCHEMAS or raw.get("state") != "all_done"
                 or raw.get("missingArtifacts") or Path(raw["root"]["path"]).resolve() != root):
             raise ApplyBlocked("Verify needs the original planning root and all tasks reconciled")

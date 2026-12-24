@@ -11,7 +11,7 @@ from .execution_ledger import digest
 from .ownership import confined_path
 from .target_profiles import TargetProfile
 
-READS = {"onboard", "status", "usage", "contract", "plan"}
+READS = {"onboard", "status", "usage", "contract", "plan", "review"}
 WRITES = {"start", "pause", "resume", "scope", "cancel"}
 
 
@@ -49,6 +49,7 @@ class Binding:
     brief: Callable[[], dict]
     profile: TargetProfile | None = None
     locations: dict[str, Path] | None = None
+    review: Callable[[dict], dict] | None = None
 
     def validate(self, root: Path, change: str, cmd: Command) -> None:
         b, gate = self.boundary, self.authority
