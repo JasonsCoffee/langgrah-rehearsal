@@ -47,6 +47,18 @@ class Grant:
 
 
 @dataclass(frozen=True)
+class Successor:
+    """Opt-in subset of an original write grant. Never an independent grant."""
+    grant: str
+    repository: str
+    branch: str
+    version: int
+    stages: tuple[str, ...]
+    producers: tuple[str, ...]
+    limit: int
+
+
+@dataclass(frozen=True)
 class Decision:
     outcome: Literal["allow", "refuse", "refer"]
     authority: str
@@ -98,9 +110,13 @@ class Authority:
                  clock: Callable[[], float] = time.time,
                  dependencies: Mapping[str, tuple[str, ...]] | None = None,
                  inspect: Callable[[Request, str], tuple[Material, ...]] | None = None,
+                 successors: Sequence[Successor] = (),
+                 successor_owner: Callable[[], str | None] | None = None,
                  reviewer: Reviewer | None = None) -> None:
         self.root, self.run, self.revision = root, run, revision
         self.identify, self.authenticate, self.clock = identify, authenticate, clock
+        self.successors = tuple(successors)
+        self.successor_owner = successor_owner
         self.inspect, self.reviewer = inspect, reviewer
         self.dependencies = dict(dependencies or {})
         self.grants = {g.id: g for g in grants}
@@ -110,10 +126,25 @@ class Authority:
         self.guard = self.path + ".guard"
 
     def _policy(self) -> str:
-        return digest(_encode({"run": self.run, "revision": self.revision,
+        extension = {"successors_v1": [asdict(s) for s in self.successors]} if self.successors else {}
+        return digest(_encode({**extension, "run": self.run, "revision": self.revision,
                                "dependencies": self.dependencies,
                                "reviewer": asdict(self.reviewer) if self.reviewer else None,
                                "grants": {k: asdict(v) for k, v in self.grants.items()}}))
+
+    def successor_scope(self, grant: Grant) -> Successor:
+        matches = [s for s in self.successors if s.grant == grant.id]
+        if len(matches) != 1 or grant.operation != "write" or grant.role != "coder":
+            raise Denied("Missing successor write scope")
+        scope = matches[0]
+        if (not self.successor_owner or self.successor_owner() != grant.issuer
+                or grant.actor == grant.issuer or not scope.branch or not scope.repository
+                or type(scope.version) is not int or scope.version < 1
+                or type(scope.limit) is not int or not 0 < scope.limit <= grant.limit
+                or not scope.stages or set(scope.stages) - {"green", "refactor"}
+                or scope.producers != self.dependencies.get(grant.unit, ())):
+            raise Denied("Invalid successor scope or independent owner")
+        return scope
 
     def initialize(self) -> None:
         """Explicit enrollment only. Never silently replace a missing record on resume."""
@@ -126,11 +157,17 @@ class Authority:
                     or not isinstance(g.categories, (list, tuple))
                     or not all(isinstance(x, str) and x for x in g.categories)):
                 raise Denied("invalid grant")
+        for scope in self.successors:
+            if scope.grant not in self.grants:
+                raise Denied("Unknown successor grant")
+            self.successor_scope(self.grants[scope.grant])
         with file_guard(self.root, self.guard):
             if confined_path(self.root, self.path).exists():
                 raise Denied("already enrolled")
             self._write({"format_version": 1, "policy": self._policy(), "stops": {},
-                         "revoked": [], "admissions": {}, "audit": []})
+                         "revoked": [], "admissions": {}, "audit": [],
+                         **({"writes_v1": {"operations": {}, "checks": {}, "history": []}}
+                            if self.successors else {})})
 
     def _read(self) -> dict:
         try:
@@ -139,6 +176,8 @@ class Authority:
             if (checksum != digest(_encode(state)) or type(state["format_version"]) is not int
                     or state["format_version"] != 1 or state["policy"] != self._policy()):
                 raise Denied("authority state mismatch")
+            if self.successors and set(state["writes_v1"]) - {"pending"} != {"operations", "checks", "history"}:
+                raise Denied("Invalid successor history")
             return state
         except (OSError, KeyError, TypeError, ValueError, AttributeError):
             raise Denied("missing, damaged or incompatible authority state") from None

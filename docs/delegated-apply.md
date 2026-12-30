@@ -455,3 +455,86 @@ the pause through the owning worker. Scope changes require revised authority.
 Cancellation stops new work and retains outstanding evidence. Inspect the
 original receipt after interruption. Never change an ID to bypass uncertainty.
 Review and delivery remain separate from these controls.
+
+
+## Verified successor writes
+
+Ordinary write grants name one exact Git commit. Never edit the enrolled list
+to follow HEAD. A host that needs a dependent implementation or a nonempty
+refactor can opt in **before initialization**, with independent owner approval.
+Use Authority's successors and successor_owner arguments. The callback must
+authenticate the current independent issuer from the trusted host on every
+use. A worker, a persisted ID or a prior approval is insufficient.
+
+Supply one Successor per eligible path. Its grant names the original coder
+write grant, which pins issuer, actor, unit, path, run, contract digest, initial
+commit, expiry and allowance. The immutable policy also covers these fields.
+
+| Field | Required value |
+| --- | --- |
+| repository | authority.digest(str(manager.repository)) for the resolved module repository |
+| branch | Exact managed integration branch |
+| version | Existing contract_version |
+| stages | Tuple drawn from green and refactor |
+| producers | Exact tuple of unit dependencies, also enrolled for steering |
+| limit | Positive bound no larger than the original write allowance, counting earlier admissions |
+
+Use the real Schedule and a frozen baseline. The coordinator seals passing
+checks after the TDD transition. A dependent requires verified producer
+output. A refactor requires its own Green evidence. A scheduler flag or
+interface digest alone cannot substitute for the current commit, test
+selection, environment and frozen files. Shared-snapshot peers may integrate
+disjoint changes only under the original group and must pass integrated
+verification. No revision, repair, approval, disclosure or delivery rights
+follow from a successor scope.
+
+On a hold, inspect the named actor, grant, branch, dependency receipts and
+operation. Restore the identical policy and original authenticated evidence
+before reconciling. Missing or conflicting history, an unauthorized commit,
+expired or revoked permission and exhausted allowances block further effects.
+Retain the original call identity and any unresolved reservation. Never
+replace an unknown send with a retry. To disable successors, stop the run
+and retain its records. Use a separately authorized new run for changed scope.
+
+Offline examples are in tests/test_successor_writes.py (enrollment, original
+and successor admissions, changed actor, branch, frozen data and receipts),
+tests/test_successor_handoff.py (registered Apply and sibling integration)
+and tests/test_successor_recovery.py (cumulative limits and restart).
+
+
+## Independent review of compiler-pinned tests
+
+For a production contract, publish the approved bundle and keep its original
+compiler, planning root, grants and register available outside worker control.
+Pass two trusted callbacks to LocalExecutionServices.
+
+- `review_source()` resolves the current `(compiler, bundle)` for this run and
+  version. Keep the exact spec and pinned test bytes in the integration
+  checkout. The compiler checks its own published companion and regenerates
+  the contract. Never reconstruct the companion from a prompt.
+- `review_access(unit_id, packet)` must return True only after checking
+  current disclosure rights for the candidate, destination, mapped criteria,
+  verification material and supplied test text. The host may invoke it many
+  times, including during recovery. Supply a pure check. Keep the independent
+  Judge grant, required file hashes and outbound prompt inspector active.
+  A required file outside the authorized subset blocks review. Resolve the
+  mismatch at planning.
+
+The existing test review receives one author's test, linked criteria, tasks
+and the applicable checks, including exclusions and manual scope. A behavior
+assertion needs evidence in the test. The Judge can reject gaps even when a
+generic live check exists. A positive reply permits Red. It leaves live
+checks, final verification and both human decisions pending.
+
+A rejected pinned test goes directly to contract rework. At the cycle limit,
+retain the budget abandonment and per-unit dossier. Missing or changed pinned
+bytes block authoring. Ordinary editable contracts without the production
+commitment or enrollment retain bounded preparation. Malformed output and
+unknown sends require operational reconciliation in either workflow.
+
+On restart restore the same authority, candidate, test hashes and coverage
+projection. Reuse only matching effects. Preserve prior requests, reservations
+and receipts for audit. Never add coverage to a settled request. Hold older
+unbound transactions for an explicit recovery and budget decision. For
+rollback stop new admissions and keep production work paused until the
+checks and host bindings are available together.

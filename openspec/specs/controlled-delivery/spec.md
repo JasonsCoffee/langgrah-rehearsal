@@ -18,7 +18,7 @@ Only an authorized Architect SHALL reconcile mapped OpenSpec tasks after the req
 - **THEN** reconciliation refuses the operation before editing and identifies the unmet condition
 
 ### Requirement: Verify the complete record
-Formal Verify SHALL bind the current planning identity and complete task coverage to the applicable contracts, reviewed revisions, completion, final checks, independent assessment, required human decisions and limitations. Reopening valid proof SHALL require no new model request.
+Formal Verify SHALL bind the current planning identity and complete task coverage to the applicable contracts, reviewed revisions, completion, final checks, independent assessment, required human decisions and limitations. Reopening valid proof SHALL require no new model request. Fourth-cycle verification SHALL require current revision authority even when reopening a stored pass.
 
 #### Scenario: Reopen complete proof
 - **WHEN** a reconciled run is verified again from durable evidence after restart
@@ -27,6 +27,20 @@ Formal Verify SHALL bind the current planning identity and complete task coverag
 #### Scenario: Reject a false completion
 - **WHEN** a task is omitted or duplicated, a revision or dependency is substituted, a mandatory check or decision is missing, or only automated success is supplied
 - **THEN** Verify refuses completion and preserves readable historical evidence under current access rights
+
+#### Scenario: Refuse stale proof before reconciliation
+- **WHEN** a fourth-cycle session supplies a raised limit or a cached success without current authorization
+- **THEN** preview, reconciliation and formal Verify refuse to certify the run before editing task markers or publishing new proof
+- **AND** valid authorization never excuses missing tests, independent review or human decisions
+
+#### Scenario: Inspect an archive after revocation
+- **WHEN** an authorized reader opens intact historical evidence after the revision grant lapses
+- **THEN** the recorded result remains inspectable under existing access checks
+- **AND** the receipt alone cannot authorize current Verify, a new archive mutation or a transfer
+
+#### Scenario: Preserve ordinary verification
+- **WHEN** otherwise valid contracts from cycles one through three have no fourth-cycle grant
+- **THEN** verification and delivery retain their existing checks and results
 
 ### Requirement: Honor the authorized archive plan
 The Architect SHALL use the active schema and current verified record to preview and execute only the approved synchronization choice and archive operation. Missing authority, unexpected changes and incompatible destinations SHALL hold the affected operation.
@@ -83,3 +97,23 @@ The framework SHALL persist operation identity before effects, serialize conflic
 #### Scenario: Hold an ambiguous outcome
 - **WHEN** competing work, changed evidence or a conflicting receipt prevents attribution of the observed state
 - **THEN** recovery preserves existing evidence and user work and neither retries nor claims success
+
+### Requirement: Resolve each verified dependency in its original contract version
+
+The framework SHALL validate the entire enrolled chain against its trusted version records during preview, reconciliation, Verify and subsequent evidence checks. Proofs and retained inventories MUST distinguish versions, roles, paths and digests. Invalid or missing enrolled snapshots SHALL block the affected operation without fallback to current files or weaker authority checks.
+
+#### Scenario: Verify four versions after restart
+- **WHEN** distinct specifications share one path across four versions and both profiles change in the fourth
+- **THEN** a fresh process verifies all originals, the exact accepted completion, both owner decisions, independent Judge evidence and current fourth-cycle authority under one reproducible proof
+
+#### Scenario: Evidence changes after preview
+- **WHEN** a manifest or blob is removed, swapped or altered after preview, or authority expires
+- **THEN** the affected operation stops before its next effect even if current files match the latest contract
+
+#### Scenario: Retain every revision after archive
+- **WHEN** an authorized reader reopens an archive after the active change disappears
+- **THEN** the reader can validate every version and its dependencies under current disclosure rights, and transfer still requires current evidence and separate authority
+
+#### Scenario: Preserve compatible legacy proofs
+- **WHEN** a legacy record predates snapshot enrollment
+- **THEN** its existing proof format remains valid only under its original checks, and conflicting same-path dependencies require verified import before a new proof can be issued

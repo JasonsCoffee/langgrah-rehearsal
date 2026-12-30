@@ -1,5 +1,5 @@
 """Run-wide pre-dispatch reservations with conservative uncertain accounting."""
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 import json
 import re
 from pathlib import Path
@@ -23,7 +23,9 @@ class ReviewCapacity(BudgetExhausted):
 
 class BudgetLedger:
     def __init__(self, root: Path, run_id: str, *, input_limit: int, output_limit: int,
-                 max_cycles: int, max_added_units: int) -> None:
+                 max_cycles: int, max_added_units: int,
+                 settled_review: Callable[[str], dict] | None = None) -> None:
+        self.settled_review = settled_review
         values=(input_limit,output_limit,max_cycles,max_added_units)
         if any(type(n) is not int or n < 1 for n in values):
             raise ValueError('Budget limits must be positive integers')
@@ -102,6 +104,19 @@ class BudgetLedger:
                         raise ValueError('Transitive lineage missing')
             cycles[key]=value;self._save(state)
 
+    def preview_successor(self, *, key: str, actor: str, expires: int, sources: list[str],
+                          coder: int, judge: int, input_tokens: int, output_tokens: int) -> dict:
+        return ledger.preview(self, key=key, actor=actor, expires=expires, sources=sources,
+                              coder=coder, judge=judge, input_tokens=input_tokens,
+                              output_tokens=output_tokens)
+
+    def reconcile_successor(self, plan: dict, lease: RunLease, *, authorize: ledger.Approval) -> None:
+        ledger.reconcile_successor(self, plan, lease, authorize)
+
+    def require_current(self) -> None:
+        with ledger.locked(self) as book:
+            ledger.require_current(book, self.run)
+
     def protect_final(self, input_tokens: int, output_tokens: int, *, judge_calls: int) -> None:
         """Pin total authorized Judge calls and the remaining final request envelope."""
         if any(type(n) is not int or n < 1 for n in (input_tokens,output_tokens,judge_calls)):
@@ -134,7 +149,8 @@ class BudgetLedger:
         _amounts(input_tokens,output_tokens)
         if not call_id:
             raise ValueError('Call identity required')
-        with ledger.locked(self):
+        with ledger.locked(self) as book:
+            ledger.require_current(book, self.run)
             state=self._read();version=len(state['cycles'])
             if state.get('stopped'):
                 raise ValueError('Run budget is stopped; reconcile existing usage only')
@@ -169,6 +185,8 @@ class BudgetLedger:
                 return
             if "shared" in state and ledger.requires_review(state):
                 raise ValueError("Explicit reconciliation required before new dispatch")
+            if book.get("handoffs") and state.get("final_converted"):
+                raise ValueError("Final review already reserved")
             used=self._totals(state)
             if used[0]+input_tokens>self.limits[0] or used[1]+output_tokens>self.limits[1]:
                 raise BudgetExhausted(input_tokens,output_tokens)
@@ -200,7 +218,8 @@ class BudgetLedger:
 
     def dispatch(self, call_id: str) -> None:
         """Record dispatch intent before crossing the transport boundary."""
-        with ledger.locked(self):
+        with ledger.locked(self) as book:
+            ledger.require_current(book, self.run)
             state = self._read()
             call = state["calls"].get(call_id)
             if not call or "actual" in call or call.get("unknown") or call.get("dispatched"):

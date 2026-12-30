@@ -134,6 +134,8 @@ def delivery(config: dict, action: str, **options: object) -> dict:
     """Host API. Only the trusted installation constructs config and its authenticators."""
     from .delivery_planning import Session
     try:
+        if "playable" in config and not callable(config["playable"]):
+            raise ValueError("Trusted playable resolver required")
         return Session(**config).perform(action, **options)
     except (TypeError, KeyError, IndexError, AttributeError, OSError, RuntimeError,
             subprocess.SubprocessError) as exc:
@@ -198,6 +200,9 @@ def dispatch(root: Path, change: str, host: Host | None = None, *, resume: bool 
         if not mapped or not mapped <= pending:
             raise ApplyBlocked("Expected pending task mappings")
         # Validate the saved decision before consuming even the durable Apply grant.
+        validate_review = getattr(executor.services, "validate_test_review", None)
+        if validate_review is not None:
+            validate_review()
         executor.validate_entry(resume=resume)
         # Installed production hosts must bind explicit run authority. A directly
         # injected local host remains the trusted offline integration seam.
@@ -275,7 +280,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         if args.operation == "verify":
             from .openspec_verify import verify
-            step = "independent Judge evidence, human approval or candidate mismatch"
+            step = ("check independent Judge evidence, human approval and candidate identity. "
+                    "Use a trusted host for fourth-cycle revision verification")
             raw = instructions(args.root, args.change, verifying=True)
             report = verify(args.root.resolve(), raw, args.state_root, args.run_id, args.candidate)
             print(json.dumps(report, sort_keys=True))

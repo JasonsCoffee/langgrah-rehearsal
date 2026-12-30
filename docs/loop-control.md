@@ -293,3 +293,7 @@ dirty worktrees remain fail-closed and are never automatically reset.
 Stage completion now publishes the same per-unit preparation/repair counters as
 in-flight progress. Terminal and awaiting-review snapshots retain those counters;
 reconnect does not replace them with an empty mapping.
+
+### Post-review revision (D-33)
+
+The host may set a fourth-cycle bound for a single consecutive successor under a current owner decision. Bind the reviewed third contract, candidate, review and revision digests, new run and exact compiler inputs. Require fresh authorization for admission, resume and Verify. Keep three as the default. Budget enrollment checks its own caller-owned bound independently. Preserve lineage and all charges. Never derive a ceiling from submitted planning files.

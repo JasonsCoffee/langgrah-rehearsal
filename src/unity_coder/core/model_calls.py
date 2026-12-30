@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from .ai_models import ModelClient, ModelError, ModelReply
 from .authority import Authority, Denied, Request
 from .budget import BudgetLedger
+from .successor_writes import dispatch_guard
 from .journal import run_prefix
 from .ownership import confined_path
 from .storage import atomic_write, file_guard
@@ -74,6 +75,7 @@ class ModelCalls:
             raise ValueError('Valid call identity, prompt and output reservation required')
         if unit_id is None and self.client.config.role != "judge":
             raise ValueError("Only the Judge may request contract-wide review")
+        self.budget.require_current()
         self.client.validate_output_limit(max_output_tokens)
         if scope_guard and (self.client.config.role != "coder" or max_output_tokens > 50000
                             or getattr(self.client,"compact",False) is not True):
@@ -125,6 +127,9 @@ class ModelCalls:
                 self.client.before_dispatch()
             if scope_guard:
                 scope_guard()
+            if prior is None:
+                with dispatch_guard(gate, unit_id, call_id):
+                    pass
             self.budget.reserve(call_id, unit_id, estimate, max_output_tokens,
                                 role=config.role, binding=sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest(),
                                 stage=stage or call_id, attempt=attempt,
@@ -162,7 +167,15 @@ class ModelCalls:
                     except Exception:
                         self.budget.reconcile(call_id,0,0,outcome="not_sent")
                         raise
-                self.budget.dispatch(call_id)
+                admitted = False
+                try:
+                    with dispatch_guard(gate, unit_id, call_id):
+                        admitted = True
+                        self.budget.dispatch(call_id)
+                except Exception:
+                    if not admitted:
+                        self.budget.reconcile(call_id, 0, 0, outcome="not_sent")
+                    raise
                 atomic_write(self.budget.root, path, json.dumps({'identity':identity}).encode())
                 try:
                     reply = self.client.generate_operation(call_id, prompt, max_output_tokens=max_output_tokens)

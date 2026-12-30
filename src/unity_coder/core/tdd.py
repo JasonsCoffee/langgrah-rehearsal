@@ -156,6 +156,35 @@ class TDDCoordinator:
             if self._hash(ref.path) != ref.sha256:
                 raise ValueError("Frozen contract input changed")
 
+    def defer_consumer(self, unit_id: str) -> None:
+        self.assert_frozen()
+        state = self.state(unit_id)
+        if state.stage != "red_evidenced" or not state.coverage_review:
+            raise ValueError("Consumer lacks baseline or coverage")
+        self._states[unit_id] = replace(state, stage="awaiting_producer")
+
+    def confirm_consumer(self, unit_id: str, evidence: BehaviorEvidence) -> None:
+        self.assert_frozen()
+        unit = self._unit(unit_id, "impl")
+        validate_behavior(evidence, unit.acceptance)
+        state = self.state(unit_id)
+        if (state.stage != "awaiting_producer" or evidence.result.failed
+                or any(self.state(dep).stage != "complete" for dep in unit.depends_on)):
+            raise ValueError("Consumer requires an integrated producer")
+        self._states[unit_id] = replace(state, stage="complete", accepted_snapshot=evidence.snapshot,
+                                        refactor_reason="Read-only consumer verified after integration")
+
+    def reuse(self, unit_id: str, seed: str) -> None:
+        """Record a verified read-only input without inventing a Green snapshot."""
+        self.assert_frozen()
+        self._unit(unit_id, "impl")
+        state = self.state(unit_id)
+        if (state.stage != "red_evidenced" or not state.already_satisfied or not state.coverage_review
+                or not state.baseline or state.baseline.snapshot != seed):
+            raise ValueError("Dependency requires fresh passing behavior and independent coverage")
+        self._states[unit_id] = replace(state, stage="complete", accepted_snapshot=seed,
+                                        refactor_reason="Verified read-only dependency")
+
     def begin(self, unit_id: str) -> None:
         self.assert_frozen()
         unit = self._unit(unit_id, "impl")

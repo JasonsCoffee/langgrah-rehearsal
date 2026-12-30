@@ -1,14 +1,17 @@
 """Read-only OpenSpec verification against trusted run state and the completed Git tree."""
+from collections.abc import Callable
 from hashlib import sha256
 import json
 from pathlib import Path
 import re
 
 from .core.architect_boundary import _relative
+from .core.contract_compiler import Bundle, Compiler
 from .core.contracts import _object, _text
 from .core.final_review import read_final, validate_review
 from .core.journal import run_prefix
 from .core.lifecycle import RunLifecycle
+from .core.playable_review import Decisions
 from .core.review import ReviewGate
 from .core.ownership import confined_path
 from .core.workspaces import git
@@ -59,12 +62,60 @@ def _planning(root: Path, raw: dict, context: dict, *, pending: bool = False) ->
     return refs
 
 
-def verify(root: Path, raw: dict, state: Path, run_id: str, candidate: Path) -> dict:
-    return accepted_pass(root, raw, state, run_id, candidate, pending=False)
+def playable_proof(book: Decisions, binding: dict, run: str, parent: str, contract: str,
+                   tasks: set[str], sources: set[str]) -> dict:
+    """Join a trusted live observation to the exact graph request and original brief."""
+    scope = binding["scope"]
+    _check(binding.get("live") is True and binding.get("contract") == contract
+           and binding.get("source") in sources and sorted(binding["tasks"]) == sorted(tasks)
+           and scope.get("run") == run and scope.get("candidate") == parent
+           and scope.get("revision") and scope.get("policy") and scope.get("reference")
+           and all(re.fullmatch("[a-f0-9]{64}", value or "") for value in
+                   (scope.get("build"), scope.get("evidence"), binding.get("provider"),
+                    binding.get("tool"))), "Unbound live observation")
+    _check(isinstance(book, Decisions) and book.complete(scope), "Incomplete playable review")
+    votes = [r for r in book.history() if r["scope"] == scope
+             and r["action"] in ("behavior", "visual")]
+    _check(len(votes) == 2 and all(v["actor"] for v in votes) and book.complete(scope),
+           "Changed playable decisions")
+    return dict(binding, votes=votes)
+
+
+RevisionSource = Callable[[], tuple[Compiler, Bundle]]
+
+
+def require_revision(version: int, run_id: str, contract: str,
+                     source: RevisionSource | None) -> Bundle | None:
+    """Reopen original publication and live owner authority, never a cached pass."""
+    _check(type(version) is int and 1 <= version <= 4, "Unsupported revision cycle")
+    if version <= 3:
+        return None
+    if source is None:
+        raise ValueError("Fourth-cycle revision requires a trusted host")
+    try:
+        compiler, bundle = source()
+        _check(isinstance(compiler, Compiler) and isinstance(bundle, Bundle),
+               "Invalid revision source")
+        grant = compiler.revision_grant
+        _check(grant is not None and grant.run == run_id and bundle.previous is not None
+               and bundle.previous.contract_version == 3 and sha256(bundle.raw).hexdigest() == contract,
+               "Wrong revision scope")
+        admitted = compiler.admit(bundle)
+        _check(admitted.contract_version == version and admitted.sha256 == contract,
+               "Wrong admitted revision")
+    except Exception as exc:
+        raise ValueError("Cannot authenticate current revision authority") from exc
+    return bundle
+
+
+def verify(root: Path, raw: dict, state: Path, run_id: str, candidate: Path, *,
+           revision_source: RevisionSource | None = None) -> dict:
+    return accepted_pass(root, raw, state, run_id, candidate, pending=False,
+                         revision_source=revision_source)
 
 
 def accepted_pass(root: Path, raw: dict, state: Path, run_id: str, candidate: Path,
-                  *, pending: bool) -> dict:
+                  *, pending: bool, revision_source: RevisionSource | None = None) -> dict:
     """Only Architect preflight can inspect an accepted pass before reconciliation."""
     prefix = run_prefix(run_id)
 
@@ -79,8 +130,10 @@ def accepted_pass(root: Path, raw: dict, state: Path, run_id: str, candidate: Pa
     _check(all(type(row.get("format_version")) is int and row["format_version"] == 1
                for row in (invocation, result)), "Unsupported verification record")
     for record in (invocation, result, request):
-        _check(record["run_id"] == run_id and record["contract_version"] == version
+        _check(record["run_id"] == run_id and type(record["contract_version"]) is int
+               and record["contract_version"] == version
                and record["contract_sha256"] == request["contract_sha256"], "Run identity changed")
+    require_revision(version, run_id, request["contract_sha256"], revision_source)
     parent = request["candidate_revision"]
     head = result["candidate_revision"]
     _check(result["outcome"] == "pass" and review["decision"] == "accept"

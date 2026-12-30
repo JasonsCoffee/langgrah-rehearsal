@@ -1,0 +1,72 @@
+{
+  "pairs": [
+    [
+      {
+        "input": 3713,
+        "marker": true,
+        "original": "5e86b934b213dc9367d6330db3ebf784eced3b5eae9613b4bce3d258ad284f37",
+        "output": 1751,
+        "prompt": "43d0e97c0a1664b01fb489b0fa20ed61d081386e54d099bbec3ed1fed7833faf",
+        "response": "69fd2b1edf701a1fbefef40cb3d1149fe8197d3f0cc9e657ce9f78bc3a457535",
+        "result": "1dc8a28ee9591f0566decd2b68a9b4152f13316b4efb2bae7cfade112b885c80",
+        "version": 1
+      },
+      {
+        "input": 580,
+        "marker": false,
+        "original": "5e86b934b213dc9367d6330db3ebf784eced3b5eae9613b4bce3d258ad284f37",
+        "output": 80,
+        "prompt": "9bafb12b996566b3e39c7d138930ad0cfeaea09d09ca963dd0af38d884f3e914",
+        "response": "ea4fdff7d25bcbfcd3b346c7c96da52dac4468a10f2e8462614e74500a4c04ce",
+        "result": "1dc8a28ee9591f0566decd2b68a9b4152f13316b4efb2bae7cfade112b885c80",
+        "version": 1
+      }
+    ],
+    [
+      {
+        "input": 3713,
+        "marker": true,
+        "original": "5e86b934b213dc9367d6330db3ebf784eced3b5eae9613b4bce3d258ad284f37",
+        "output": 1751,
+        "prompt": "43d0e97c0a1664b01fb489b0fa20ed61d081386e54d099bbec3ed1fed7833faf",
+        "response": "69fd2b1edf701a1fbefef40cb3d1149fe8197d3f0cc9e657ce9f78bc3a457535",
+        "result": "1dc8a28ee9591f0566decd2b68a9b4152f13316b4efb2bae7cfade112b885c80",
+        "version": 1
+      },
+      {
+        "input": 580,
+        "marker": false,
+        "original": "5e86b934b213dc9367d6330db3ebf784eced3b5eae9613b4bce3d258ad284f37",
+        "output": 80,
+        "prompt": "9bafb12b996566b3e39c7d138930ad0cfeaea09d09ca963dd0af38d884f3e914",
+        "response": "ea4fdff7d25bcbfcd3b346c7c96da52dac4468a10f2e8462614e74500a4c04ce",
+        "result": "1dc8a28ee9591f0566decd2b68a9b4152f13316b4efb2bae7cfade112b885c80",
+        "version": 1
+      }
+    ],
+    [
+      {
+        "input": 3713,
+        "marker": true,
+        "original": "5e86b934b213dc9367d6330db3ebf784eced3b5eae9613b4bce3d258ad284f37",
+        "output": 1751,
+        "prompt": "43d0e97c0a1664b01fb489b0fa20ed61d081386e54d099bbec3ed1fed7833faf",
+        "response": "69fd2b1edf701a1fbefef40cb3d1149fe8197d3f0cc9e657ce9f78bc3a457535",
+        "result": "1dc8a28ee9591f0566decd2b68a9b4152f13316b4efb2bae7cfade112b885c80",
+        "version": 1
+      },
+      {
+        "input": 580,
+        "marker": false,
+        "original": "5e86b934b213dc9367d6330db3ebf784eced3b5eae9613b4bce3d258ad284f37",
+        "output": 80,
+        "prompt": "9bafb12b996566b3e39c7d138930ad0cfeaea09d09ca963dd0af38d884f3e914",
+        "response": "ea4fdff7d25bcbfcd3b346c7c96da52dac4468a10f2e8462614e74500a4c04ce",
+        "result": "1dc8a28ee9591f0566decd2b68a9b4152f13316b4efb2bae7cfade112b885c80",
+        "version": 1
+      }
+    ]
+  ],
+  "spread": 0,
+  "units": "lexical-v1"
+}

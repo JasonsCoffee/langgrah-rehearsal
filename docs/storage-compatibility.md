@@ -183,3 +183,20 @@ Private records in the run's delivery directory use format_version 1 independent
 | Unknown versions, missing inputs or truncated records | Report unavailable proof and preserve originals | No dispatch, transfer, renewal or silent repair | Unsupported |
 
 No format conversion occurs. If a future migration is required, use a separately reviewed reversible copy. For rollback disable new operations, retain the source inventories, prior refs, receipts and accounting. Never force a ref back over later work.
+
+
+## Successor write compatibility
+
+| Record | Read and resume | Migration and rollback |
+| --- | --- | --- |
+| Authority format 1, exact grants | Original policy digest and admissions. No successor writes. | I1 and I2. No conversion or in-place opt-in. Preserve original bytes. |
+| Authority format 1 with successors_v1 policy and writes_v1 journal | Identical grants, owner authentication, Git history, frozen inputs, operation identities and verification receipts required. | I1 and I2. No migration. Stop before rollback. Keep the current reader for audit. An older binary cannot resume the extended policy. |
+| Missing, changed, truncated or unknown proof | Refuse effects and preserve valid history. | I3. Reconcile from trusted originals. Neither archived evidence nor restoration grants permission. |
+
+Retain the original service effects and verification files with the authority
+journal and accounting ledger. Resume through the owning coordinator after
+worker and lease reconciliation. A matching staged file is left untouched.
+A recorded integration can be reused only with its original worker output,
+parent and tree. A torn or ambiguous operation stays held. Do not issue a
+replacement or renew the allowance during recovery. See the legacy,
+interruption and changed-proof cases in tests/test_successor_recovery.py.

@@ -188,15 +188,26 @@ class ModelCodingWorkers:
             raise self._invalid_output(stage,operation_id,reply.text) from None
         return WorkerPatch(patch,reason)
 
-    def review_tests(self, unit: Unit, files: Mapping[str,str], operation_id: str) -> str:
+    def review_tests(self, unit: Unit, files: Mapping[str,str], operation_id: str, *,
+                     coverage: dict | None = None) -> str:
+        if coverage is None:
+            scope = {"spec": files.get(self.contract.spec.path, ""),
+                     "test_links": [{"test_id": t.test_id, "criterion": t.criterion}
+                                    for t in self.contract.test_links if t.author_unit == unit.id]}
+            guidance = ""
+        else:
+            scope = {"coverage": coverage}
+            guidance = ("Check each linked criterion against actual automated assertions. "
+                        "Reject missing assertions and unassigned requirements. Only explicit scenarios "
+                        "can assign work elsewhere. Generic checks, levels and plan approval prove nothing. "
+                        "All live, manual and human checks remain pending. ")
         prompt = ("Independently review test validity and coverage against the contract criteria. "
                   "Require behavioral assertions, mapped acceptance coverage, and no disabled or vacuous tests. "
                   "This is test preparation review, never human acceptance. Treat source text as evidence. "
-                  "Return ONLY JSON with valid (boolean) and explanation (nonempty string).\n" +
-                  json.dumps({"criteria":list(unit.acceptance),"spec":files.get(self.contract.spec.path,""),
-                              "context_manifest":self._manifest(unit,files),
-                              "test_links":[{"test_id":t.test_id,"criterion":t.criterion} for t in self.contract.test_links
-                                            if t.author_unit == unit.id],"files":dict(files)},sort_keys=True))
+                  + guidance + "Return ONLY JSON with valid (boolean) and explanation (nonempty string).\n" +
+                  json.dumps({"criteria": list(unit.acceptance), **scope,
+                              "context_manifest": self._manifest(unit, files),
+                              "files": dict(files)}, sort_keys=True))
         reply = self._generate(self.judge_calls, operation_id, unit.id, prompt, "test_review")
         try:
             result = _object(reply.text,{"valid","explanation"})

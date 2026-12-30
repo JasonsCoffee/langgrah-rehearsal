@@ -5,6 +5,8 @@ from .resume import Resources, Recovery
 from .production_scheduling import Schedule
 from .resource_admission import Deferred
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from copy import deepcopy
+from .contract_compiler import Bundle, Compiler
 from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 import json
@@ -19,6 +21,8 @@ from .completion import CandidateCompletion
 from .constraints import LearnedConstraint, accepted_constraints
 from .contracts import Unit, _object, _ref, _items
 from .dispatch import ready_units
+from .production_successors import ReuseScope
+from . import dependency_reuse
 from .dossiers import DossierUnit, emit_dossier
 from .evidence import TestResult, Violation
 from .execution_host import ExecutionHost
@@ -33,6 +37,7 @@ from .repair_evidence import (Archive, PreparationFeedback, identity, project, r
 from .review import ReviewGate, ReviewPackage
 from .review_policy import Question, plan as review_plan, followup, triage, escalation
 from .storage import atomic_write, file_guard
+from .successor_writes import Assignment, assigned, seal_check
 from .tdd import BehaviorEvidence, TDDCoordinator, UnitTDD, validate_behavior
 from .verification import VerificationRequest, VerificationResult
 from .workspaces import Workspace, WorkspaceCandidate, WorkspaceManager, git
@@ -55,7 +60,8 @@ class ExecutionCancelled(Exception):
 
 class CodingWorkers(Protocol):
     def code(self, unit: Unit, stage: str, files: Mapping[str, str], feedback: str, operation_id: str) -> WorkerPatch: ...
-    def review_tests(self, unit: Unit, files: Mapping[str, str], operation_id: str) -> str: ...
+    def review_tests(self, unit: Unit, files: Mapping[str, str], operation_id: str, *,
+                     coverage: dict | None = None) -> str: ...
     def final_review(self, evidence: VerificationResult, files: Mapping[str, str], operation_id: str) -> dict: ...
     def judge(self, unit: Unit, evidence: VerificationResult, files: Mapping[str, str], operation_id: str) -> tuple[str, str]: ...
 
@@ -88,8 +94,16 @@ class LocalExecutionServices:
                  review_package: Callable[[VerificationRequest], ReviewPackage] | None = None,
                  resume_resources: Callable[[], Resources] | None = None,
                  recovery: Recovery | None = None,
+                 review_source: Callable[[], tuple[Compiler, Bundle]] | None = None,
+                 review_access: Callable[[str, dict], bool] | None = None,
+                 reuse_source: Callable[[], ReuseScope] | None = None,
+                 consumer_failures: Callable[[dict], bool] | None = None,
+                 reuse_coverage: Callable[[dict], bool] | None = None,
                  repair_workers: CodingWorkers | None = None,
                  schedule: Schedule | None = None) -> None:
+        self.review_source, self.review_access = review_source, review_access
+        self.reuse_source, self.reuse_coverage = reuse_source, reuse_coverage
+        self.consumer_failures = consumer_failures
         self.schedule = schedule
         if repair_workers is not None and (getattr(repair_workers,"scope_for",None) is None
                                            or getattr(workers,"scope_for",None) is not None):
@@ -135,6 +149,71 @@ class LocalExecutionServices:
         revision = git(self.integration.path,"rev-parse","HEAD").decode().strip()
         paths = git(self.integration.path,"ls-tree","-r","--name-only","-z",revision).decode().split("\0")
         return {p:confined_path(self.integration.path,p).read_bytes() for p in paths if p}
+
+    def validate_reuse(self) -> None:
+        dependency_reuse.validate(self)
+
+    def validate_test_review(self) -> dict[str, dict]:
+        """Preflight every author before the first disclosure, including on recovery."""
+        spec = self.contract.spec
+        root = self.integration.path
+        target = confined_path(root, spec.path)
+        if not target.is_file() or sha256(raw := target.read_bytes()).hexdigest() != spec.sha256:
+            raise ValueError("Missing or changed review specification")
+        production = any(line.startswith(b"Production plan SHA-256 ") for line in raw.splitlines())
+        if not production and self.review_source is None and self.review_access is None:
+            return {}
+        if not production or not self.review_source or not self.review_access:
+            raise ValueError("Restore production review resolver, commitment and disclosure rights")
+        resolved = self.review_source()
+        if not isinstance(resolved, tuple) or len(resolved) != 2:
+            raise ValueError("Restore the compiler and published review bundle")
+        compiler, bundle = resolved
+        if not isinstance(compiler, Compiler) or not isinstance(bundle, Bundle):
+            raise ValueError("Missing compiler admission for review")
+        if self.contract.contract_version == 4:
+            grant = compiler.revision_grant
+            if not grant or grant.run != self.manager.run_id or self.budget.limits[2] < 4:
+                raise Denied("Wrong successor run or cycle limit")
+            grant.check(bundle)
+        candidate = git(root, "rev-parse", "HEAD").decode().strip()
+        packets = compiler.review_packets(bundle, self.contract, root, self.manager.rules, candidate)
+        for uid, packet in packets.items():
+            if self.review_access(uid, deepcopy(packet)) is not True:
+                raise Denied(f"Missing review disclosure permission for {uid}")
+        return packets
+
+    @staticmethod
+    def _review_identity(uid: str, packet: dict | None) -> dict:
+        if packet is None:
+            return {"unit": uid}
+        coverage = packet["coverage"]
+        return dict(unit=uid, candidate=coverage["candidate"], contract=coverage["contract"],
+                    test_hash=coverage["test_hash"], coverage=identity(packet))
+
+    def _test_verdict(self, unit: Unit, operation: str, packet: dict | None) -> dict:
+        binding = self._review_identity(unit.id, packet)
+        token = operation + "-review-" + unit.id
+
+        def request() -> dict[str, str]:
+            try:
+                if packet is None:
+                    explanation = self.workers.review_tests(unit, self._context(), token)
+                else:
+                    explanation = self.workers.review_tests(
+                        unit, dict(packet["files"]), token, coverage=deepcopy(packet["coverage"]))
+                return {"explanation": explanation}
+            except TestReviewRejected as exc:
+                return {"rejected": str(exc)}
+
+        candidate = git(self.integration.path, "rev-parse", "HEAD").decode().strip()
+        self._authorize_review("tests", unit.id, operation, candidate)
+        if packet and self.validate_test_review()[unit.id] != packet:
+            raise ValueError("Test review changed before disclosure")
+        verdict = self.effects.call("review-" + operation + "-" + unit.id, binding, request)
+        if packet and self.validate_test_review()[unit.id] != packet:
+            raise ValueError("Test review changed during disclosure")
+        return verdict
 
     def _context(self) -> dict[str, str]:
         paths = {p for u in self.contract.units if u.status == "active" for p in u.owns}
@@ -299,7 +378,18 @@ class LocalExecutionServices:
         receipt = json.loads(path.read_bytes())
         if receipt["stage"] != stage:
             raise ValueError("Service receipt stage changed")
+        if stage == "prepare":
+            for uid, packet in self.validate_test_review().items():
+                effect = self.effects.read("review-" + operation_id + "-" + uid)
+                if not effect or effect["identity"] != self._review_identity(uid, packet):
+                    raise ValueError("Missing or stale test review receipt")
+                self._authorize_review("tests", uid, operation_id, packet["coverage"]["candidate"], replay=True)
+                if "result" not in effect:
+                    raise ValueError("Unsettled test review requires reconciliation")
+                if "rejected" in effect["result"]:
+                    break
         self._restore(receipt["checkpoint"])
+        self.validate_reuse()
         report = receipt["report"]
         return StepResult(report["next_stage"],report["units"],report["result"])
 
@@ -315,6 +405,7 @@ class LocalExecutionServices:
             raise ValueError("Dirty integration candidate requires reconciliation")
         if self.tdd.frozen:
             self.tdd.assert_frozen()
+        dependency_reuse.validate(self, enroll=stage == "prepare")
         transaction=self.effects.read('transaction')
         if not transaction or transaction['operation']!=operation_id:
             self.effects.write('transaction',{'stage':stage,'operation':operation_id,'checkpoint':self._save(),'complete':False})
@@ -454,8 +545,20 @@ class LocalExecutionServices:
             return
         plan = self.effects.read("code-" + operation)
         revision = plan["base"] if plan else git(self.integration.path, "rev-parse", "HEAD").decode().strip()
+        interrupted = None
         with self.schedule.reserve(group, stage, revision, operation) as check:
-            self._run_group(group, stage, operation, check)
+            try:
+                self._run_group(group, stage, operation, check)
+            except InterruptedError as exc:
+                # The pool has joined. Release only after every worker returned
+                # a durable response. An uncertain send still needs reconciliation.
+                if not (self.authority and self.authority.successors and all(
+                        "result" in (self.effects.read(f"worker-{operation}-{uid}") or {})
+                        for uid in group)):
+                    raise
+                interrupted = exc
+        if interrupted:
+            raise interrupted
 
     def _run_group(self, group: tuple[str, ...], stage: str, operation: str,
                    check: Callable[[], None]) -> None:
@@ -496,6 +599,8 @@ class LocalExecutionServices:
             group = tuple(uid for uid in group if uid not in retained)
             if not group:
                 return
+        if "reuse" in self.state and self.state["reuse"]["unit"] in group:
+            raise Denied("Protected dependency requires replanning")
         base = plan['base']
         frozen = tuple(self.tdd._frozen_hashes or {}) + self.manager.frozen_paths
         isolated = WorkspaceManager(self.manager.repository,self.manager.workspace_root,self.contract,self.manager.rules,
@@ -509,6 +614,11 @@ class LocalExecutionServices:
             handles[unit_id] = (isolated.reopen_unit(unit_id,base,dependencies) if path.exists()
                                 else isolated.create_unit(unit_id,base,dependencies))
             self.state["snapshots"][unit_id] = plan['snapshots'][unit_id]
+        assignments = {}
+        if self.authority and stage in ("green", "refactor"):
+            assignments = {uid: Assignment(self, self.authority, handles[uid], operation, stage, uid, check)
+                           for uid in group}
+
         def generate(unit_id: str):
             unit = self.tdd.units[unit_id]
             self._check_cancel()
@@ -520,6 +630,10 @@ class LocalExecutionServices:
                                        consume=True, durable=True)
             token = operation+'-'+unit_id
             identity = {'stage':stage,'unit':unit_id,'base':base}
+            assignment = assignments.get(unit_id)
+            bound = assignment if assignment and assignment.gate.successors else None
+            if bound:
+                identity["proof"] = bound.bind()
             prepared = None
             workers = self.workers
             if unit_id in routes:
@@ -585,13 +699,14 @@ class LocalExecutionServices:
                     patch=workers.code(unit,stage,context,feedback,token)
                 return {'files':{p:v.hex() for p,v in patch.files.items()},'reason':patch.reason}
             check()
-            saved=self.effects.call('worker-'+token,identity,invoke)
+            with assigned(assignment):
+                saved=self.effects.call('worker-'+token,identity,invoke)
             patch=WorkerPatch({p:bytes.fromhex(v) for p,v in saved['files'].items()},saved['reason'])
             self.tdd.validate_patch(unit_id,patch.files)
             if not patch.reason.strip():
                 raise ValueError("Worker patch requires rationale")
             host = ExecutionHost(handles[unit_id],self.contract,self.manager.rules,
-                                 frozen_paths=frozen, authority=self.authority)
+                                 frozen_paths=frozen, authority=self.authority, assignment=bound)
             if prepared is None:
                 for path, content in patch.files.items():
                     host.write_file(path,content)
@@ -640,7 +755,11 @@ class LocalExecutionServices:
                     continue
                 if work is not None:
                     work.guard()
-                self.effects.apply(operation+'-'+candidate.unit_id,candidate)
+                assignment = assignments.get(candidate.unit_id)
+                if assignment and assignment.gate.successors:
+                    assignment.integrate(candidate)
+                else:
+                    self.effects.apply(operation+'-'+candidate.unit_id,candidate)
                 admitted.add(candidate.unit_id)
                 self.state["patches"][candidate.unit_id] = {p:v.hex() if v is not None else None for p,v in candidate.changes.items()}
                 if stage == "refactor" and not candidate.changes:
@@ -721,6 +840,28 @@ class LocalExecutionServices:
                                               reason=reason,evidence_refs=refs)
         return StepResult("ended",self._statuses(),result)
 
+    def _pinned_rework(self, packets: dict[str, dict], authors: set[str], operation: str,
+                        reason: str, *, baseline: str = "") -> StepResult:
+        defects = []
+        for uid in sorted(authors):
+            coverage = packets[uid]["coverage"]
+            ref = f"{self.prefix}/evidence/{operation}-review-{uid}.json"
+            stage = "setup" if baseline else "preparation"
+            evidence = dict(unit_id=uid, contract_sha256=self.contract.sha256, reason=reason,
+                            stage=stage, links=coverage["links"], check_digest=coverage["check_digest"],
+                            tasks={k: v["task"] for k, v in coverage["features"].items()},
+                            binding=self._review_identity(uid, packets[uid]))
+            if baseline:
+                evidence["baseline"] = baseline
+            else:
+                evidence["verdict"] = {"valid": False, "explanation": reason}
+            atomic_write(self.root, ref, json.dumps(evidence, sort_keys=True).encode())
+            self._finding(operation, stage, coverage["candidate"], {uid: "contract"},
+                          reason, ref, "revise pinned tests and repeat independent review")
+            defects.append(DossierUnit(uid, "contract", ", ".join(sorted(coverage["features"])),
+                                       "tests", (ref,), reason, 0, (stage,)))
+        return self._contract_rework(tuple(defects), "Pinned tests require Architect revision")
+
     def _contract_rework(self, defects: tuple[DossierUnit,...], reason: str) -> StepResult:
         if self.contract.contract_version >= self.budget.limits[2]:
             result = BudgetGovernor(self.manager,self.integration,self.budget).abandon(
@@ -732,7 +873,8 @@ class LocalExecutionServices:
                               "output_tokens":max(0,self.budget.limits[1]-used[1])})
         return self._end("rework",reason,(ref.as_posix(),))
 
-    def _authorize_review(self, kind: str, unit: str, operation: str, identity: str) -> None:
+    def _authorize_review(self, kind: str, unit: str, operation: str, identity: str, *,
+                          replay: bool = False) -> None:
         gate = self.authority
         if gate is None:
             return
@@ -745,7 +887,7 @@ class LocalExecutionServices:
                 or (judge and judge.client.config.model != reviewer.model)):
             raise Denied("Unverified review route")
         gate.require(Request("judge", unit, "review", kind, reviewer.model),
-                     operation_id=operation+"-"+unit, identity=identity, consume=True, durable=True)
+                     operation_id=operation+"-"+unit, identity=identity, consume=True, durable=True, replay=replay)
 
     def adjudicate(self, evidence: VerificationResult, uid: str, topic: str,
                    reason: str, *, second: CodingWorkers | None = None,
@@ -824,6 +966,13 @@ class LocalExecutionServices:
         if evidence.status == "operational":
             return self._end("operational","Verification unavailable",(self.state["evidence_ref"],))
         related = evidence.related_units or tuple(self.state["group"])
+        protected = self.state.get("reuse", {}).get("unit")
+        if protected and (protected in related or set(evidence.failed_tests) & set(self.tdd.units[protected].acceptance)):
+            unit = self.tdd.units[protected]
+            defect = DossierUnit(protected, "contract", unit.spec_ref, evidence.gate,
+                                 (self.state["evidence_ref"],), "Read-only dependency needs review",
+                                 self.retry.state(protected).failed_attempts, ("dependency",))
+            return self._contract_rework((defect,), "Review dependency scope")
         judgments = self._judgments(related, evidence, operation)
         defects = []
         for unit_id in related:
@@ -1021,7 +1170,8 @@ class LocalExecutionServices:
                                      "repeat full suite and final review", severity=finding.get("severity","error"))
                 ids.append(item["id"])
             reason = "; ".join(f["reason"] for f in issues)
-            classification = "contract" if any(f["defect_class"]=="contract" for f in issues) else "implementation"
+            protected = uid == self.state.get("reuse", {}).get("unit")
+            classification = "contract" if protected or any(f["defect_class"]=="contract" for f in issues) else "implementation"
             action = self.retry.evaluate(uid, Observation("tests", tuple(ids),
                 request.test_selection, request.environment_sha256, request.contract_sha256,
                 self.integration.base_revision), judge_class=classification, stage="final_review")
@@ -1064,6 +1214,8 @@ class LocalExecutionServices:
             if not findings:
                 raise ValueError("Review repair requires findings")
             group = tuple(u.id for u in self.tdd.units.values() if u.role == "impl")
+            if "reuse" in self.state:
+                group = (self.state["reuse"]["consumer"],)
             defects = []
             actions = {}
             for reason in findings:
@@ -1086,26 +1238,25 @@ class LocalExecutionServices:
             self.state.update(group=list(group),feedback="")
             return StepResult("code",self._statuses())
         if stage == "prepare":
+            packets = self.validate_test_review()
+            if any(self.tdd.state(uid).preparation_attempts for uid in packets):
+                raise ValueError("Prior pinned preparation requires Architect reconciliation")
             for unit in self.tdd.units.values():
                 if unit.role != "test":
                     continue
                 if self.tdd.state(unit.id).preparation_attempts or any(not confined_path(self.integration.path,p).exists() for p in unit.owns):
+                    if packets:
+                        raise ValueError("Pinned test preparation requires Architect reconciliation")
                     self._code((unit.id,),"test_authoring",operation + "-" + unit.id)
                 try:
                     self._check_cancel()
-                    def review_tests() -> dict[str,str]:
-                        try:
-                            return {'explanation':self.workers.review_tests(unit,self._context(),operation+'-review-'+unit.id)}
-                        except TestReviewRejected as exc:
-                            return {'rejected':str(exc)}
-                    self._authorize_review("tests", unit.id, operation,
-                                           git(self.integration.path, "rev-parse", "HEAD").decode().strip())
-                    reviewed=self.effects.call('review-'+operation+'-'+unit.id,{'unit':unit.id},
-                        review_tests)
+                    reviewed = self._test_verdict(unit, operation, packets.get(unit.id))
                     if 'rejected' in reviewed:
                         raise TestReviewRejected(reviewed['rejected'])
                     explanation = reviewed['explanation']
                 except TestReviewRejected as exc:
+                    if packets:
+                        return self._pinned_rework(packets, {unit.id}, operation, str(exc))
                     ref = self.prefix + "/evidence/" + operation + "-review-" + unit.id + ".json"
                     atomic_write(self.root,ref,json.dumps({"unit_id":unit.id,"contract_sha256":self.contract.sha256,
                                                            "reason":str(exc),"stage":"test_preparation"}).encode())
@@ -1123,6 +1274,8 @@ class LocalExecutionServices:
                             "Independent test preparation allowance exhausted")
                     return StepResult("prepare",self._statuses())
                 self.tdd.approve_tests(unit.id,explanation)
+                if self.reuse_source:
+                    self.state.setdefault("reuse_reviews", {})[unit.id] = operation
                 self.state.get("repairs", {}).pop(unit.id, None)
                 self.state.setdefault('preparation_feedback',{}).pop(unit.id,None)
             self.state["patches"] = {}
@@ -1134,6 +1287,10 @@ class LocalExecutionServices:
                 authors = {link.author_unit for link in self.contract.test_links if link.test_id in failures}
                 authors = authors or {u.id for u in self.tdd.units.values() if u.role == "test"}
                 self.state["feedback"] = "Baseline test setup requires repair: " + "; ".join(evidence.test_result.messages)
+                packets = self.validate_test_review()
+                if packets:
+                    return self._pinned_rework(packets, authors, operation, self.state["feedback"],
+                                                baseline=self.state["evidence_ref"])
                 defects = []
                 for author in sorted(authors):
                     self.state.setdefault('preparation_feedback',{})[author] = self.state['feedback']
@@ -1162,6 +1319,8 @@ class LocalExecutionServices:
                     self.tdd.record_baseline(unit.id,BehaviorEvidence(evidence.request.candidate_revision,
                         evidence.request.test_selection,evidence.test_result),coverage_review="; ".join(self.tdd._reviews.values()))
             self.tdd.freeze()
+            if self.reuse_source:
+                dependency_reuse.validate(self, freeze=operation)
             return StepResult("code",self._statuses())
         if stage == "code":
             pending = tuple(u for u in self.tdd.units if self.tdd.state(u).stage == 'pending_shared_verification')
@@ -1200,7 +1359,7 @@ class LocalExecutionServices:
         if stage in ("verify","final_verify"):
             outstanding=any(u.role=='impl' and u.id not in self.state['group'] and
                             self.tdd.state(u.id).stage!='complete' for u in self.tdd.units.values())
-            evidence = self._verify(operation,full=stage == "final_verify" and not outstanding)
+            evidence = self._verify(operation,full="reuse" in self.state or (stage == "final_verify" and not outstanding))
             if evidence.status != "passed":
                 return self._failed(evidence,stage,operation)
             if evidence.test_result is None or not evidence.behavioral:
@@ -1209,6 +1368,7 @@ class LocalExecutionServices:
             validate_behavior(behavior,evidence.request.test_selection)
             if stage == "verify":
                 self.tdd.record_group_green(tuple(self.state["group"]),behavior)
+                seal_check(self, stage, operation)
                 for uid in self.state["group"]:
                     self.state.get("repairs", {}).pop(uid, None)
                 for unit_id in self.state["group"]:
@@ -1218,9 +1378,12 @@ class LocalExecutionServices:
             for unit_id in self.state["group"]:
                 if self.tdd.state(unit_id).stage == "refactor_coding":
                     self.tdd.finish_refactor(unit_id,behavior)
+            seal_check(self, stage, operation)
+            dependency_reuse.satisfy_consumer(self, operation, behavior)
             remaining = any(u.role=="impl" and self.tdd.state(u.id).stage!="complete" for u in self.tdd.units.values())
             if remaining:
                 return StepResult("code", self._statuses())
+            self.validate_reuse()
             return self._final_review(evidence, operation) or StepResult("review", self._statuses())
         if stage == "refactor":
             self._code(tuple(self.state["group"]),"refactor",operation)

@@ -43,6 +43,32 @@ Run `uv run pytest -q tests/test_contract_rehearsal.py -s` and `uv run pytest -q
 
 Classify a correction within scope as repair and a stopped operation as recovery. Neither calls activate. An Architect revision requires a new independently approved bundle with a validated consecutive predecessor. In production_successors.compatibility supply trustworthy previous and current output digests and flag any unknown dependency evidence. Preserve only fully compatible results. H is the frozen test author, so recheck its obligations instead of sending it production work. Always rerun applicable final checks for the new candidate.
 
+### Read-only producer in a scoped successor
+
+For two implementation units with separate test mappings, a trusted host may supply production_successors.ReuseScope through the local service's reuse_source callback. The planned consumer alone may change. Its single upstream provider has no upstream dependencies or worker permissions. The private successor seed must be a direct child of the verified parent. Keep the predecessor, all owned bytes, versioned contracts, independent verification and owner revision available.
+
+Run `uv run pytest -q tests/test_dependency_reuse.py tests/test_production_successors.py`. In the synthetic example, changing the consumer's structure scenario normally marks upstream A for revision. With exact attribution, compatibility returns verify for A, reintegrate for G and recheck for test author H. Verify means eligibility pending current checks. No old acceptance carries forward.
+
+The host supplies the previous bundle, reviewed Git parent, full-suite verification, upstream and consumer identifiers, changed check IDs, revision digest and an authorize callback. Compare the entire record to trusted owner and independent review evidence. Reopen both plans and the owner decision, check actor and model independence, run and repository identity, read permissions, expiration and exact before/after changes. Require explicit agreement that every changed scenario and planning description affects only the consumer even when both units share a feature. Reject uncertain attribution. Never implement this callback as an unconditional approval. Changed shared sources, checks outside the approved set, tests, ownership, references, interfaces or dependency inputs require fresh planning.
+
+### Read-only consumer after a producer revision
+
+With downstream reuse, one unchanged consumer may remain pending verification while its producer changes. The compiler records presentation_ref, coding_profile_ref and environment_ref. Only the first two digests may change, independently or together. Both snapshots must retain the exact compiler paths presentation.json, coding-profile.json and environment.json, valid SHA-256 pins and identical environment references. Aliases, path substitutions, extra or missing entries and disagreement between a plan and its runtime contract block reuse.
+
+Admit each snapshot against its own files. The trusted host must authenticate the exact pair of bundles and independently attribute every change to the approved producer revision. Reject stale authority, changed consumer obligations or uncertain attribution. The consumer stays read-only until fresh verification of the integrated producer. A verify disposition grants no write or acceptance authority.
+
+Run `uv run pytest -q tests/test_reuse_references.py tests/test_post_review_consumer.py tests/test_post_review_apply.py tests/test_dependency_reuse.py tests/test_dependency_reuse_apply.py tests/test_revision_authority.py` offline. Expect approved reference updates to reach verification, invalid inputs to block and upstream restrictions to remain unchanged.
+
+### Offline dispatch
+
 Compiler.dispatch is an offline rehearsal with trusted synthetic handlers only. It calls the registered worker and verification hook for changed work and reports their outputs to an observer. Those outputs are evidence inputs only. They cannot establish a passing final verdict. No live runtime adapter, automated acceptance or delivery is enabled. Live admission remains a separate host responsibility.
 
 For the transition exercise, authorize the exact window_key for the run and bundle. Use activate under a held lease with reconciled workers. Reopen pending transitions with the same immutable inputs. A simulated input-token window illustrates the separately authorized allocation after holds. It never credits the ledger. Require the completed transition before treating the revision as active. Preserve archives, unknown holds and cumulative accounting.
+
+### Private version snapshots
+
+The trusted host supplies Compiler(..., snapshots=store) on each fresh revision root. Construct store with Snapshots(private_root, project, feature, lineage, permit) from core.contract_snapshots. Use an absolute canonical Path from host configuration, a dedicated protected directory outside workspaces, the approved project ID, the feature directory name such as 001-demo, and a stable host lineage identifier. Check current rights and exact contract digest in permit(action, tip) for publish, read and import. Bind these choices in protected host configuration, never in task inputs. Preserve this enrollment across restart.
+
+Publish through Compiler.publish and reopen with admit. A private intent precedes runtime writes. The binding pin becomes eligible only after the stored bytes and live dependencies match. After interruption retry with the same original bundle, grants and roots. Preserve conflicting records for inspection. Never replace a committed object. Share identical bytes only inside one authorization boundary.
+
+For existing originals, pass store.recover(roots, name, tip, rules, max_cycles=limit) with canonical per-cycle roots in order, the latest portable contract path, the authenticated invocation digest and adapter rules. Establish the limit through current host approval before import. Revalidate the complete predecessor chain. An import cannot grant a fourth cycle or replace live admission. A failed import confers no authority. To roll back, stop new enrollments and retain the store, pending intents and original files. Keep enrolled runs blocked on older readers.

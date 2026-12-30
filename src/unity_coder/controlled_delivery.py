@@ -61,6 +61,7 @@ def observe(repo: Path, ref: str, witness: str) -> tuple[str, str | None]:
 def transfer(s: Session, *, pin: str, repository: Path, ref: str, base: str, publish: bool) -> dict:
     receipt = history(s, pin=pin)
     proof = receipt["proof"]
+    s.check_revision(proof)
     head = proof["completion"]
     dest = destination(repository, ref, base, head)
     scope = dict(format_version=1, run=s.run_id, contract=proof["contract"], proof=proof["pin"],
@@ -71,6 +72,7 @@ def transfer(s: Session, *, pin: str, repository: Path, ref: str, base: str, pub
     offer = dict(scope, operation=operation, witness=witness)
     before, after = (base, None), (head, head)
     if not publish:
+        s.check_revision(proof)
         check(observe(repository, ref, witness) == before, "Unexpected starting revision")
         return offer
     auth = s.authority
@@ -107,6 +109,7 @@ def transfer(s: Session, *, pin: str, repository: Path, ref: str, base: str, pub
         authorize(replay=True)
         return s.once("transfer.json", offer)
     check(state == before, "Ambiguous delivery. Preserve refs and reconcile.")
+    s.check_revision(proof)
     s.once("intent.json", offer)
     authorize(consume=True)
     s.checkpoint("before_transfer")
@@ -114,6 +117,7 @@ def transfer(s: Session, *, pin: str, repository: Path, ref: str, base: str, pub
     authorize(replay=True)
     transaction = (f"start\noption no-deref\nupdate {ref} {head} {base}\n"
                    f"option no-deref\ncreate {witness} {head}\nprepare\ncommit\n")
+    s.check_revision(proof)
     command(repository, "update-ref", "--stdin", data=transaction)
     s.checkpoint("after_transfer")
     check(current() == after, "Uncertain transfer outcome")

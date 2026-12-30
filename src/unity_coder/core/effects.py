@@ -136,12 +136,16 @@ class DurableEffects:
             current=self.resolve_apply(name,record,head)
         return False
 
+    @staticmethod
+    def candidate_identity(candidate: WorkspaceCandidate) -> dict:
+        return {'unit':candidate.unit_id,'contract':candidate.contract_sha256,'base':candidate.base_revision,
+                  'dependencies':dict(candidate.dependencies),
+                  'changes':{p:v.hex() if v is not None else None for p,v in candidate.changes.items()}}
+
     def apply(self, name: str, candidate: WorkspaceCandidate) -> str:
         name='apply-'+name
         head=git(self.integration.path,'rev-parse','HEAD').decode().strip()
-        identity={'unit':candidate.unit_id,'contract':candidate.contract_sha256,'base':candidate.base_revision,
-                  'dependencies':dict(candidate.dependencies),
-                  'changes':{p:v.hex() if v is not None else None for p,v in candidate.changes.items()}}
+        identity=self.candidate_identity(candidate)
         record=self.read(name)
         if record:
             if record['identity']!=identity:raise ValueError('Apply intent identity changed')

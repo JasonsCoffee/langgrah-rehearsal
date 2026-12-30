@@ -74,6 +74,9 @@ class ProductionExecutor:
     def validate_entry(self, *, resume: bool = False) -> None:
         """Read the original checkpoint before any caller consumes authority."""
         self.lease.assert_held()
+        validate = getattr(self.services, "validate_reuse", None)
+        if validate:
+            validate()
         if resume and not confined_path(self.root, self.path).is_file():
             raise ValueError("Restore the original checkpoint")
         state = self._read()

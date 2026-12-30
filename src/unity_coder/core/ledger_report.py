@@ -1,6 +1,6 @@
 """Derive redacted balances from one guarded snapshot. No provider calls."""
 from collections.abc import Mapping
-from .execution_ledger import RESOURCES, balances, requires_review, usage, unit_usage
+from .execution_ledger import RESOURCES, balances, requires_review, roles, usage, unit_usage
 
 
 def _describe(row: dict, demand: tuple | None = None) -> None:
@@ -79,7 +79,10 @@ def report(book: dict, run_id: str, *,
               for r in RESOURCES}
     metrics["review_share"] = {r:review[r]/row["actual"] if row["actual"] else None
                                for r,row in resources.items()}
-    return dict(version=version, resources=resources, levels=levels, entries=entries,
+    extra = {}
+    if book.get("handoffs"):
+        extra.update(handoffs=book["handoffs"], roles=roles(book))
+    return dict(version=version, resources=resources, levels=levels, entries=entries, **extra,
                 provider_quota=provider_quota, reset_time=reset_time, assumptions=assumptions,
                 accepted_features=accepted_features, metrics=metrics, cost_per_feature=cost,
                 waiting=requires_review(run["state"]))

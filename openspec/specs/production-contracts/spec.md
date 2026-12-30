@@ -121,3 +121,101 @@ The framework SHALL enforce every applicable mandatory result for the exact cand
 #### Scenario: Recheck before acceptance
 - **WHEN** a repaired candidate passes targeted checks
 - **THEN** all applicable final checks and required independent and revision-specific human decisions must still succeed before acceptance, and a placeholder pass cannot establish final visual approval
+
+### Requirement: Prove the scope of dependency reuse
+The planner SHALL restrict upstream reuse to explicitly authorized dependencies with verified predecessor output, identical current bytes and unchanged obligations. It SHALL bind the decision to the exact predecessor, current run, consecutive contracts, materialized source, affected units and attributable changes. Downstream, only one proven unchanged consumer of one revised producer SHALL qualify for provisional read-only status. Eligibility SHALL NOT authorize writes or skipped verification.
+
+#### Scenario: Attribute a consumer-only change
+- **WHEN** a reviewed revision changes planning context and a display check solely for a consumer while its separately tested formatter retains identical inputs, assignment, outputs, interfaces, authority constraints and verification obligations
+- **THEN** the planner records the differences and reasons, marks only the formatter eligible for fresh verification without coding, keeps the consumer assigned for revision and renews affected checks
+
+#### Scenario: Require complete attribution within a shared feature
+- **WHEN** the two units share a feature and the host cannot prove which unit a changed check or source affects, or a shared input, linked test, dependency, ownership or interface changed for the formatter
+- **THEN** reuse is denied, affected verification widens and a scope that forbids the necessary coding returns for planning before unauthorized work
+
+#### Scenario: Reject unsupported claims
+- **WHEN** a caller supplies only a unit list, a passing test, an unverified digest, an unrelated predecessor or stale permission
+- **THEN** the planner refuses the claimed reuse and leaves historical authority, usage, holds and evidence intact
+
+#### Scenario: Preserve ordinary planning
+- **WHEN** no scoped reuse is requested
+- **THEN** existing successor classification, transition and verification rules remain in force
+
+#### Scenario: Attribute an upstream revision
+- **WHEN** authenticated rework identifies the exact reviewed parent, changed producer, unchanged consumer and a stable interface
+- **THEN** the planner permits a pending consumer only with identical consumer bytes, ownership, dependency edge and behavioral obligations, verified prior evidence and attributable changes to inputs, localized expectations and checks
+- **AND** it binds old and new hashes and requires fresh verification after producer integration
+
+#### Scenario: Reject unproven preservation
+- **WHEN** the consumer changes, tests weaken, the dependency graph differs or changed inputs have ambiguous effects
+- **THEN** planning blocks before dispatch without creating consumer write authority
+
+### Requirement: Admit a bounded post-review contract version
+The framework SHALL enforce a trusted owner-authorized consecutive successor ceiling consistently through planning, admission, execution, restart and Verify. The default SHALL remain three. Every fourth-cycle Verify SHALL authenticate the current owner grant for the exact run, reviewed predecessor, revision evidence and successor inputs independently of numeric limits.
+
+#### Scenario: Approved fourth contract
+- **WHEN** a current grant binds the owner, reviewed third contract and candidate, rework evidence, successor run, authorized inputs, expiry and fourth-version bound
+- **THEN** the same deterministic fourth contract can be compiled, published, reopened and verified against its predecessor without resetting lineage, attempt history or resource limits
+- **AND** the grant alone permits no spending, writes or acceptance
+
+#### Scenario: Refuse unsupported version changes
+- **WHEN** authority is missing, stale, revoked, supplied by a worker, for another candidate or used for a skipped version or fifth cycle
+- **THEN** admission fails before effects and preserves prior evidence and budgets
+
+#### Scenario: Revoke authority after acceptance
+- **WHEN** independent review and human acceptance are complete but the fourth-cycle grant has expired, been revoked or cannot be authenticated
+- **THEN** standalone Verify and verification after restart refuse the current pass even if all saved records agree
+- **AND** prior decisions, evidence, reservations and usage are preserved
+
+#### Scenario: Reject substituted authority
+- **WHEN** the supplied grant belongs to another project, run, third contract, reviewed parent, owner revision, evidence set or successor bundle
+- **THEN** Verify rejects it even with a matching version number and a valid grant for that other scope
+
+#### Scenario: Reopen the authorized successor
+- **WHEN** the trusted host reopens the exact published inputs with a current grant after authorized task reconciliation
+- **THEN** Verify accepts the otherwise valid completion with the original reviewed parent and task coverage without replaying model calls
+
+### Requirement: Validate compiler references for downstream reuse
+
+When assessing a changed producer with a preserved consumer, the planner SHALL permit only authorized digest changes to the compiler's presentation_ref and coding_profile_ref at their original canonical paths. It SHALL require valid predecessor and successor pins bound to the exact reviewed inputs, unchanged environment_ref and independent attribution of each difference to the approved producer revision. All other reuse conditions SHALL remain in force.
+
+#### Scenario: Approved reference updates
+- **WHEN** an otherwise eligible revision changes only the presentation digest, only the coding profile digest, or both with current authorization for the exact pair of plans
+- **THEN** the consumer remains read-only and pending fresh verification in each case
+- **AND** no write, verification pass or acceptance follows from eligibility
+
+#### Scenario: Reject malformed or unrelated references
+- **WHEN** a reference is missing, added, aliased, redirected, malformed or inconsistent with its bound content, or the environment changes
+- **THEN** the planner refuses downstream reuse before dispatch even if a host asserts attribution
+
+#### Scenario: Require exact authorization
+- **WHEN** a valid reference change lacks current attribution, uses authorization for different inputs or changes consumer obligations
+- **THEN** planning rejects preservation without granting consumer writes
+
+#### Scenario: Preserve existing boundaries
+- **WHEN** references stay identical, the preserved unit is upstream, or no reuse is requested
+- **THEN** existing eligibility and verification rules continue to apply without a new exception
+
+### Requirement: Preserve immutable contract dependencies per version
+
+For snapshot-enabled publication the framework SHALL bind the exact contract bytes, predecessor, project and feature identity, contract version and each referenced specification, environment, presentation and coding profile to an immutable private record before reporting success. Each reference SHALL retain its role, portable relative path and verified digest. Repeated publication MUST preserve historical bytes and reject conflicting bindings.
+
+#### Scenario: Reused filenames across revisions
+- **WHEN** the specification changes at the same path and the environment stays identical
+- **THEN** each version resolves its own specification and both preserve independent environment references even if the bytes are shared
+
+#### Scenario: Interrupted or competing publication
+- **WHEN** publication stops before completion or two publishers claim the same enrolled version
+- **THEN** partial records remain ineligible, identical retries converge and conflicting bytes cannot replace committed history
+
+### Requirement: Recover existing revisions from authenticated originals
+
+The framework SHALL admit missing historical snapshots only through a trusted, authorized import that validates each original against the enrolled contract chain and its exact dependency digests. Import MUST preserve existing records, reviews, usage and runtime files.
+
+#### Scenario: Restore an existing four-cycle history
+- **WHEN** an authorized operator supplies all four authentic originals with different specifications and changed fourth-cycle profiles
+- **THEN** recovery produces independently readable version records without model dispatch or renewed acceptance
+
+#### Scenario: Reject untrusted recovery
+- **WHEN** any source is missing, foreign, aliased, outside its approved root, changed or inconsistent with a predecessor
+- **THEN** recovery blocks with the affected version and dependency identified and grants no permission to proceed

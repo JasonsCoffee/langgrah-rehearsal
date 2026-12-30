@@ -58,6 +58,7 @@ class WorkspaceManager:
         actual_root = Path(git(repository, "rev-parse", "--show-toplevel").decode().strip()).resolve()
         if actual_root != self.repository:
             raise ValueError("Configured module is not an independent repository root")
+        self.common_dir = (self.repository / git(repository, 'rev-parse', '--git-common-dir').decode().strip()).resolve()
         self._handles: dict[Path, Workspace] = {}
 
     def _create(self, name: str, branch: str, kind: Literal["unit", "integration"], base: str,
@@ -163,6 +164,17 @@ class WorkspaceManager:
             raise ValueError("Conflicting workspace; preserve for review")
         self._handles[path] = handle
         return handle
+
+    def checked_head(self, handle: Workspace, *, clean: bool) -> str:
+        """Validate repository and branch on use, including isolated worker handles."""
+        root = handle.path
+        common, head, branch = git(root, "rev-parse", "--git-common-dir", "HEAD",
+                                   "--abbrev-ref", "HEAD").decode().splitlines()
+        if ((root / common).resolve() != self.common_dir
+                or branch != handle.branch or git(root, "replace", "-l").strip()
+                or (clean and git(root, "status", "--porcelain", "--untracked-files=all"))):
+            raise ValueError("Changed worktree, Git history or branch")
+        return head
 
     def _assert_handle(self, handle: Workspace, kind: str) -> None:
         if self._handles.get(handle.path) != handle or handle.kind != kind:

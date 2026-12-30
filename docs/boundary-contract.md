@@ -452,3 +452,22 @@ kept separate from implementation findings. Older checkpoints remain readable;
 unscoped historical author feedback is not assigned to a guessed owner. Existing
 paid plan identities are retained during reconciliation. See runtime-resilience.md
 for regression evidence and the deferred pause/review-reuse proposals.
+
+### Reopening post-review successors
+
+Supply Compiler.revision_grant from the trusted host. Its authorize callback authenticates the issuer, reviewed parent, project, successor run, revision and evidence against the exact proof including planning inputs, bundle and contract. Check current expiry and revocation on each call. Supply the original compiler and bundle through review_source and delivery revision_source. Enroll all four consecutive versions under the approved caller-owned budget ceiling. The generic observation CLI has no credential resolver and retains its default. Use the host for controlled fourth-cycle reads. Keep each historical contract with its original dependencies.
+
+For fourth-cycle Verify, the trusted host supplies `revision_source` to
+`openspec_verify.verify` and the delivery session. Resolve the original
+compiler and published bundle on demand. Keep the compiler's planning snapshot
+immutable. Point Verify at the current planning root so it can independently
+check mapped checkbox edits. The host must validate the complete grant against
+its own enrolled identities each time, including the third-cycle parent and
+owner revision evidence. Never use a stored pass as that callback.
+
+The standalone CLI has no trusted resolver and refuses fourth-cycle Verify.
+Use the installed host with the original inputs and current grant. Raising the
+cycle limit does not restore access. If the source or grant is unavailable,
+authorized readers may still inspect intact archive history. New reconciliation,
+verification, archive writes and transfers require current authorization.
+Contracts one through three retain the existing verification path.

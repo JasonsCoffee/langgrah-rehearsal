@@ -130,3 +130,84 @@ Verification SHALL preserve shared source, assets, package configuration, and pr
 #### Scenario: Import callback changes shared settings
 - **WHEN** candidate import or a verification command changes protected host content
 - **THEN** the worker rejects the contaminated result, retains diagnostics, and stops for controlled reconciliation without modifying the user's interactive project
+
+### Requirement: Review the assigned coverage of pinned tests
+For an admitted production plan the independent test Judge SHALL receive the authorized coverage obligations for the reviewed tests, bound to the current contract, test bytes and verification plan. The Judge MUST distinguish automated assertions from pending live checks and human decisions.
+
+#### Scenario: One requirement spans automated and live checks
+- **WHEN** a test covers a state transition and the plan assigns interaction, persistence and layout checks to live verification
+- **THEN** the reviewer sees the applicable scenarios, expected outcomes, capture conditions, thresholds and assignment of responsibility without unrelated tasks or authorship cues
+- **AND** a positive test review leaves all live and human obligations pending
+
+#### Scenario: A required assertion has no coverage
+- **WHEN** an automated assertion is missing or a requirement has no explicit assignment to another check
+- **THEN** the reviewer can reject coverage and no generic live check or plan approval excuses the omission
+
+#### Scenario: Missing or stale review authority
+- **WHEN** the production binding, mapping, authorized evidence, test content or disclosure permission is missing, ambiguous or stale
+- **THEN** review stops before a new send, reports the missing prerequisite and preserves earlier charges, holds and frozen bytes
+
+#### Scenario: Restore a settled review
+- **WHEN** a process reopens a settled review with matching evidence and authority
+- **THEN** the same verdict and charge are reused without a new send
+- **AND** changed coverage cannot reuse that verdict or trigger automatic replacement
+
+### Requirement: Return rejected immutable tests to the Architect
+The coordinator SHALL treat a valid rejection of an Architect-pinned test as a per-unit contract defect even before the runtime freeze. It MUST preserve the explanation, evidence and accounting and stop before authoring or implementation.
+
+#### Scenario: Independent Judge rejects a pinned test
+- **WHEN** a negative validity or coverage verdict is settled for a pinned test
+- **THEN** the Architect receives the affected unit, criteria, original verdict and evidence through contract rework without a test edit, authoring attempt, worker claim or implementation dispatch
+
+#### Scenario: No contract cycle remains
+- **WHEN** a pinned rejection occurs at the cycle ceiling
+- **THEN** the existing exhausted-cycle outcome retains the contract defect for planning without allocating a cycle or renewing any allowance
+
+#### Scenario: Editable preparation and operational failures
+- **WHEN** a valid rejection concerns an explicitly editable test in an authorized preparation workflow
+- **THEN** bounded preparation remains available under its existing limits
+- **AND** malformed replies or uncertain sends remain operational holds under existing reconciliation rules for either workflow
+
+### Requirement: Satisfy a verified read-only dependency without dispatch
+Registered delegated execution SHALL require current independent coverage review, fresh passing execution of every mapped dependency test on the exact successor baseline, frozen inputs and a valid scoped reuse decision before recording the dependency as satisfied. It SHALL retain the unit and its evidence in integrated verification and review.
+
+#### Scenario: Both units pass but only the consumer changes
+- **WHEN** both implementations pass existing baseline tests, the dependency qualifies for reuse and the consumer has a new live obligation
+- **THEN** only the consumer enters normal coding and refactoring, the dependency consumes zero worker calls, workspaces, write grants or integration operations, and the execution record explains the exception without claiming a patch
+
+#### Scenario: Refuse incomplete evidence
+- **WHEN** review is missing or rejected, a mapped test fails, is skipped or inconclusive, or verification is operationally blocked
+- **THEN** execution cannot record reuse or begin dependent work and reports the relevant planning, verification or recovery stop without granting writes
+
+#### Scenario: Recover once and invalidate on drift
+- **WHEN** execution restarts before or after recording reuse
+- **THEN** it revalidates current authority, lineage, bytes, frozen inputs and evidence, reconciles the same decision once without replaying settled effects and blocks on missing, conflicting or altered proof
+
+#### Scenario: Reject a changed dependency after integration
+- **WHEN** consumer integration, repair or rollback changes the reused output or an input required for its proof
+- **THEN** the dependency and affected consumer lose eligibility to advance, prior evidence remains available and no automatic write permission is created
+
+#### Scenario: Final checks cover the whole candidate
+- **WHEN** the authorized consumer completes its work
+- **THEN** execution reaches full-suite verification without scheduling the reused dependency again, includes both units in independent final review and retains all live checks and separate human decisions before acceptance
+
+
+### Requirement: Verify a preserved consumer after its producer changes
+Registered delegated execution SHALL keep a provisionally eligible consumer pending and read-only until current independent coverage review and fresh full-suite verification prove its behavior against the exact integrated producer. Existing upstream reuse rules SHALL remain unchanged.
+
+#### Scenario: Localized baseline fails before repair
+- **WHEN** approved frozen expectations change and baseline failures in producer and consumer are attributable exclusively to the old producer values
+- **THEN** the executor records the failures, schedules only the producer for ordinary coding and refactoring and keeps the consumer pending without a worker, worktree, write grant, patch or integration
+- **AND** missing coverage approval, unrelated failures or ambiguous attribution block coding
+
+#### Scenario: Verify through the real dependency
+- **WHEN** the producer completes and fresh mapped tests pass through the unchanged consumer against the integrated candidate
+- **THEN** one scoped verification record satisfies the consumer with no coding call and both units remain in full verification, independent final review, applicable live checks and new human decisions
+
+#### Scenario: Revalidate across interruptions
+- **WHEN** execution restarts on either side of recording proof, or repair, rollback or refactoring changes a bound input
+- **THEN** identical proof reconciles once without replaying settled work and changed proof loses eligibility until verified again
+
+#### Scenario: Stop without widening writes
+- **WHEN** consumer bytes drift, checks fail or are skipped, verification is inconclusive or a reviewer requests consumer edits
+- **THEN** execution blocks advancement, preserves evidence and routes to authorized recovery or planning without scheduling a consumer edit

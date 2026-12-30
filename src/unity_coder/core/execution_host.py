@@ -2,6 +2,8 @@
 
 from collections.abc import Mapping
 from pathlib import Path
+from contextlib import nullcontext
+from .successor_writes import Assignment
 
 from .authority import Authority, Request, digest
 from .contracts import Contract
@@ -13,12 +15,16 @@ from .workspaces import Workspace
 class ExecutionHost:
     def __init__(self, workspace: Workspace, contract: Contract, rules: PathRules, *,
                  mode: str = "mediated-tools", frozen_paths: tuple[str, ...] = (),
+                 assignment: Assignment | None = None,
                  approved_reads: tuple[str, ...] = (), authority: Authority | None = None) -> None:
         if mode != "mediated-tools" or workspace.kind != "unit" or workspace.unit_id is None:
             raise ValueError("Unsupported isolation: model must use mediated file tools only")
         self.workspace, self.contract, self.rules = workspace, contract, rules
         if authority and authority.revision != contract.sha256:
             raise ValueError("Write authority belongs to a different contract")
+        if assignment and (assignment.workspace != workspace or assignment.gate is not authority):
+            raise ValueError("Wrong worker assignment")
+        self.assignment = assignment
         self.authority = authority
         self.frozen_paths = frozen_paths
         self.read_scopes = (contract.module_root,) + contract.test_roots + approved_reads + (
@@ -39,13 +45,18 @@ class ExecutionHost:
                             self.workspace.path, self.rules, self.frozen_paths)
         if self.contract.owner_of(path) != self.workspace.unit_id or any(within(path, p, self.rules) for p in self.frozen_paths):
             raise ValueError("Tool write is outside unit ownership or changes frozen content")
-        if self.authority:
+        if self.authority and not self.assignment:
             base = self.workspace.base_revision
             self.authority.require(Request("coder", unit.id, "write", path, base),
                                    operation_id=digest(str((unit.id, base, path, content))),
                                    consume=True, durable=True)
 
     def write_file(self, path: str, content: bytes) -> None:
+        if self.assignment:
+            raw = self.assignment.services.effects.read("code-" + self.assignment.operation)
+            old = raw["snapshots"][self.assignment.uid].get(path)
+            self.write_batch({path: content}, {path: bytes.fromhex(old) if old is not None else None})
+            return
         self._approve(path,content)
         atomic_write(self.workspace.path, path, content)
 
@@ -69,8 +80,14 @@ class ExecutionHost:
                 current = target.read_bytes() if target.is_file() else None
                 if (target.exists() and not target.is_file()) or current not in (base[path],content):
                     raise ValueError("Workspace changed before write")
-            for path, content in pending.items():
-                atomic_write(root,path,content)
+            with self.assignment.writing(pending) if self.assignment else nullcontext():
+                for path, content in pending.items():
+                    target = self._path(path)
+                    current = target.read_bytes() if target.is_file() else None
+                    if current not in (base[path], content):
+                        raise ValueError("Changed before publication")
+                    if current != content:
+                        atomic_write(root,path,content)
             if any(self._path(p).read_bytes() != data for p,data in pending.items()):
                 raise ValueError("Incomplete batch")
 

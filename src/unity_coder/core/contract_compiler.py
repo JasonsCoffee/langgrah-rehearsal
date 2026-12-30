@@ -1,14 +1,18 @@
 """Opt-in Architect compiler. Legacy runtime bytes remain format 1."""
 from collections.abc import Callable
 from copy import deepcopy
+from contextlib import nullcontext
 from dataclasses import dataclass
 from hashlib import sha256
 import json
+import re
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .architect_boundary import PlanningContext
 from .assignment_sizing import assess
+from .contract_snapshots import Snapshots
 from .contracts import Contract, load_contract
 from .design_decisions import reconcile
 from .design_sources import Register
@@ -107,14 +111,55 @@ def _project(plan: dict, spec: bytes, previous: Contract | None) -> bytes:
                           ownership_migrations=[], **plan["references"]))
 
 
+@dataclass(frozen=True)
+class RevisionGrant:
+    """A host capability. The resolver authenticates the complete proof on each use."""
+    actor: str
+    project: str
+    source: str
+    previous: str
+    candidate: str
+    revision: str
+    evidence: str
+    run: str
+    expires: int
+    authorize: Callable[[dict], bool]
+
+    def check(self, bundle: Bundle) -> None:
+        plan = json.loads(bundle.plan)
+        if (not bundle.previous or bundle.previous.contract_version != 3
+                or bundle.previous.sha256 != self.previous or plan["contract_version"] != 4
+                or plan["project"] != self.project or not self.actor or not self.source
+                or not self.run or self.run == self.source or type(self.expires) is not int
+                or self.expires <= time.time()
+                or not re.fullmatch("[a-f0-9]{40}([a-f0-9]{24})?", self.candidate)
+                or not all(re.fullmatch("[a-f0-9]{64}", v) for v in (self.revision, self.evidence))):
+            raise ValueError("Invalid fourth-cycle scope")
+        proof = dict(actor=self.actor, project=self.project, source=self.source, previous=self.previous,
+                     candidate=self.candidate, revision=self.revision, evidence=self.evidence,
+                     run=self.run, expires=self.expires, ceiling=4, bundle=bundle.digest,
+                     inputs=digest(bundle.plan), contract=digest(bundle.raw))
+        if self.authorize(proof) is not True:
+            raise ValueError("Current owner authorization required for fourth cycle")
+
+
 class Compiler:
     """Callers supply trusted host controls and a fresh isolated root per version."""
 
     def __init__(self, root: Path, rules: PathRules, store: Register, context: PlanningContext,
-                 registry: Registry, policy: dict, authorize: Callable[[str, str], bool]) -> None:
+                 registry: Registry, policy: dict, authorize: Callable[[str, str], bool], *,
+                 snapshots: Snapshots | None = None) -> None:
+        self.snapshots = snapshots
         self.root, self.rules, self.store = root, rules, store
         self.context, self.registry = context, registry
         self.policy, self.authorize = policy, authorize
+        self.revision_grant: RevisionGrant | None = None
+
+    def cycle_limit(self, bundle: Bundle) -> int:
+        if not bundle.previous or bundle.previous.contract_version < 3 or not self.revision_grant:
+            return 3
+        self.revision_grant.check(bundle)
+        return 4
 
     def _read(self, path: str) -> bytes:
         try:
@@ -200,7 +245,7 @@ class Compiler:
             for ref in refs.values():
                 atomic_write(root, ref["path"], self._read(ref["path"]))
             atomic_write(root, folder + "/spec.md", bundle.spec)
-            load_contract(bundle.raw, root, self.rules, previous=previous)
+            load_contract(bundle.raw, root, self.rules, previous=previous, max_cycles=self.cycle_limit(bundle))
         return bundle
 
     def _validate(self, bundle: Bundle) -> None:
@@ -223,15 +268,87 @@ class Compiler:
             for path, data in files.items():
                 if confined_path(self.root, path).exists() and self._read(path) != data:
                     raise ValueError("Use a fresh revision root")
-            for path, data in files.items():
-                atomic_write(self.root, path, data)
+            store = self.snapshots
+            if store is not None:
+                plan = json.loads(bundle.plan)
+                if store.project != plan["project"] or plan["folder"] != "specs/" + store.feature:
+                    raise ValueError("Wrong publication scope")
+            guard = (store.publishing(self.root, bundle.raw, bundle.spec, self.rules,
+                                      bundle.previous, self.cycle_limit(bundle))
+                     if store else nullcontext())
+            with guard:
+                for path, data in files.items():
+                    atomic_write(self.root, path, data)
+                if store is not None:
+                    self._validate(bundle)
         return self.admit(bundle)
 
     def admit(self, bundle: Bundle) -> Contract:
         self._validate(bundle)
         if any(self._read(path) != raw for path, raw in bundle.files().items()):
             raise ValueError("Published production bytes changed")
-        return load_contract(bundle.raw, self.root, self.rules, previous=bundle.previous)
+        limit = self.cycle_limit(bundle)
+        current = load_contract(bundle.raw, self.root, self.rules, previous=bundle.previous,
+                                max_cycles=limit)
+        if self.snapshots is not None:
+            plan = json.loads(bundle.plan)
+            name = plan["folder"] + f"/contract.v{current.contract_version}.json"
+            if (self.snapshots.project != plan["project"] or
+                    self.snapshots.resolve(name, current.sha256, self.rules, max_cycles=limit)[0] != current):
+                raise ValueError("Invalid publication snapshot")
+        return current
+
+    def review_packets(self, bundle: Bundle, contract: Contract, root: Path,
+                       rules: PathRules, candidate: str) -> dict[str, dict]:
+        """Re-admit, then project only the obligations linked to each author."""
+        if self.admit(bundle) != contract:
+            raise ValueError("Review contract differs from compiler admission")
+        plan = json.loads(bundle.plan)
+        model = reconcile(self.store.history(), self.policy.get("document", "brief"))
+        jobs = plan["units"]
+        packets = {}
+        for unit in contract.units:
+            if unit.role != "test" or unit.status != "active":
+                continue
+            job = jobs[unit.id]
+            path = job["path"]
+            if unit.owns != (path,) or rules.normalise_path(path) != self.rules.normalise_path(path):
+                raise ValueError("Review ownership differs from the admitted path")
+            target = confined_path(root, path)
+            if not target.is_file() or digest(raw := target.read_bytes()) != job["test_hash"]:
+                raise ValueError(f"Missing or changed pinned test for {unit.id}")
+            features = set(job["features"])
+            links = {}
+            for link in contract.test_links:
+                if link.author_unit != unit.id:
+                    continue
+                shared = features.intersection(*(jobs[k]["features"] for k in link.implementing_units))
+                if not shared:
+                    raise ValueError("Unmapped test link")
+                links[link.test_id] = sorted(shared)
+            if not links or set().union(*links.values()) != features:
+                raise ValueError("Missing test coverage mapping")
+            assignments = {}
+            for feature in sorted(features):
+                trace = plan["trace"][feature]
+                item = model.items[feature]
+                if (unit.id not in trace["units"] or not trace["checks"]
+                        or item.meaning != trace["meaning"]):
+                    raise ValueError("Stale test coverage mapping")
+                assignments[feature] = dict(task=trace["task"], criterion=item.text,
+                                            checks=sorted(trace["checks"]))
+            fields = ("id", "level", "scenario", "threshold", "rubric", "capture",
+                      "evidence", "manual", "exclude")
+            checks = [{k: row[k] for k in fields if k in row}
+                      for row in sorted(plan["checks"], key=lambda row: row["id"])
+                      if features.intersection(row["features"])]
+            coverage = dict(contract=contract.sha256, candidate=candidate, unit=unit.id,
+                            test_hash=job["test_hash"], check_digest=plan["check_digest"],
+                            links=links, features=assignments, checks=checks)
+            packets[unit.id] = dict(coverage=coverage, files={path: raw.decode("utf-8")})
+        if not packets:
+            raise ValueError("Production review requires a pinned test")
+        return packets
 
     def dispatch(self, bundle: Bundle, observe: Callable[[str, dict], object], *,
                  prior: Bundle | None = None, previous_hashes: dict[str, str] | None = None,

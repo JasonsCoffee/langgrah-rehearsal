@@ -1,0 +1,86 @@
+{
+  "pins": {
+    "tests/fixtures/framework_compatibility/manifest.json": "38b4844ce654a5a23b3a63c10cff80e1da14cbf15d280b14bd19e02abce112f5",
+    "tests/fixtures/worker_context/repair.json": "9d522f4a2af686dfe19d5d9e4a0048f56fd96f0f429d0d14d0a19e6e227550f6",
+    "tests/test_framework_compatibility.py": "55f8cd76073a5e80d82b63af2a1b412c2af5881ea1b5f6a703bd5673fd3d4fad",
+    "scripts/framework_compatibility.py": "2e2bbb91cad69cb7036f9f2696aabf23a7bf91a10b23360f2d7622ee34bdf940",
+    "tests/worker_context_probe.py": "d85f633fb32b3e0b8fc7c16e47f87c3bcf9ac26d13bc226d646f083429147935",
+    "tests/test_context_efficiency.py": "cbc4e0c4faf6de52095782ad71c226fd586b7df2d18b99da7a852b4b7f250809",
+    "docs/requirements-traceability.md": "79d8c2113fc58708196b2c4f2d2b5a88c36a1afa27e971c0030d7aac38847bdc",
+    "docs/framework-capabilities.md": "bb60448e48e4cab8e5f86e45b320eab6923d3c5695e7dd586d5c4c56ec3f8a69",
+    "docs/engineering-requirements.md": "4768cc35fde222392ec1f88b64b2dc7e8c232b5db5445e8d81200b4ef7cfafed",
+    "docs/superpowers/specs/2026-12-21-rehearsal-next-generation-design.md": "d40b0954514821b0e6cb0c584d54bd94a6b4bb55c778b1f49d03f74f18b5dbb9",
+    "uv.lock": "715d2d29949361ccdbd8641379fc996602e665149e54eaa249e858a8f6cb58ad",
+    "pnpm-lock.yaml": "e96d6303e71a63be922f39dab5908ed2c093700e2a78d2c2369c87b47e9f4f20"
+  },
+  "reference": "d7a76f59ff0a8a84d456b3339efc1c82d923c9fd",
+  "treatment": "runtime only for J1, scoped compact versus broad regeneration for M04",
+  "expected": {
+    "clean": {
+      "outcome": "pass",
+      "calls": 1,
+      "repairs": 0,
+      "confirmed": [
+        66,
+        6
+      ],
+      "held": [
+        0,
+        0
+      ]
+    },
+    "repair": {
+      "outcome": "pass",
+      "calls": 2,
+      "repairs": 1,
+      "confirmed": [
+        148,
+        13
+      ],
+      "held": [
+        0,
+        0
+      ]
+    },
+    "oversized": {
+      "outcome": "blocked",
+      "calls": 0,
+      "repairs": 0,
+      "confirmed": [
+        0,
+        0
+      ],
+      "held": [
+        0,
+        0
+      ]
+    },
+    "interrupted": {
+      "outcome": "held",
+      "calls": 1,
+      "repairs": 0,
+      "confirmed": [
+        0,
+        0
+      ],
+      "held": [
+        1090,
+        32
+      ]
+    },
+    "visual": {
+      "outcome": "pass",
+      "calls": 2,
+      "repairs": 1,
+      "confirmed": [
+        161,
+        22
+      ],
+      "held": [
+        0,
+        0
+      ]
+    }
+  },
+  "pairs": 3
+}

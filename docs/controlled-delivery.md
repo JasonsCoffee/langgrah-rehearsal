@@ -64,3 +64,11 @@ assert receipt["operation"] == offer["operation"]
 ```
 
 The witness is a private local ref named by the operation digest. Keep it local. If interrupted, inspect the intent, receipt and both refs. Retry with the same approved inputs. A verified pair without a receipt permits reconciliation. A matching feature tip without the witness is ambiguous. Stop on any conflict, changed policy, revoked access or unverified evidence. Preserve the prior base and all user edits. A rollback, removal of private refs or publication requires separate authorization. The host issues no merge, push, release or cleanup command.
+
+### Versioned delivery inputs
+
+Construct Session with snapshots=store using the same protected project, feature and lineage configuration as publication. Keep the original planning root and clean completion. For version four also supply revision_source reopening the compiler and approved bundle on the original publication root. A snapshot cannot replace this callback. The host must preserve enrolled configuration across restarts and refuse changes supplied by a client.
+
+A snapshot proof carries snapshot_format 1. Its inputs include manifests/v<N>.json and runtime/v<N>/<original-relative-path>. Check every cycle in preview, including earlier versions of repeated paths. Authorize reconciliation and Verify against the same proof pin. Missing or corrupt inputs stop the operation. Inspect the reported version and dependency role, restore exact protected bytes from trusted backup under host policy and repeat preview. Never disable snapshots to recover an enrolled run.
+
+Unenrolled legacy sessions retain their flat inventory and verification rules. If original paths conflict, use the authenticated import in production-contracts.md before issuing a new proof. Archived history checks retained bytes and inspection rights independently of the live store. Transfer reopens current evidence and authority separately. No snapshot grants a vote, dispatch allowance, publication right or permission to transfer.

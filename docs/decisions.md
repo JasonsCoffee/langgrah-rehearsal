@@ -416,3 +416,9 @@ preserving the existing lobby run. The installed Codex protocol reports usage bu
 has no equivalent of the existing max_completion_tokens request field.
 **Rejected:** treating an agent goal as a hard inference cap, zeroing old charges,
 sharing Coder reasoning with Judge, or silently switching after provider failure.
+
+## D-33 — Bounded successor after owner rework
+
+Supersede the three-cycle default only for the exact new successor authorized after a settled independent review and a matching owner revision. A trusted host may admit version four with the same lineage and a freshly protected review. A previously spent review stays charged. The producer may change while a read-only consumer awaits current integrated verification. All other converted finals remain ineligible for handoff.
+
+Keep D-15 version identity, D-20 ownership and D-29 abandonment recovery. A global increase would affect unrelated work. Restarting at one would erase attribution. This exception supplies no worker rights or human acceptance.

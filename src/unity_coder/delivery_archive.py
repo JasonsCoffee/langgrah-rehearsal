@@ -116,11 +116,13 @@ def plan(s: Session, *, sync: bool) -> dict:
                   settings=hashes(settings), active=hashes(active), files=hashes(retained))
     pin = identity(record)
     require(s.permit, "inspect", s.change)
+    s.check_revision(proof)
     for name, data in retained.items():
         key = "objects/" + record["files"][name]
         if not location(s.folder, key).exists():
             atomic_write(s.folder, key, data)
         verified(location(s.folder, key), record["files"][name])
+    s.check_revision(proof)
     s.once("plan.json", record)
     changes = {k:dict(before=before[k].decode() if k in before else None, after=v.decode())
                for k,v in after.items() if before.get(k) != v}
@@ -134,6 +136,12 @@ def checked(s: Session, pin: str) -> dict:
     proof = record["proof"]
     check(identity(record) == pin and proof["change"] == s.change and proof["run_id"] == s.run_id
           and record["actor"] == s.actor, "Wrong archive plan")
+    if "snapshot_format" in proof:
+        check(proof["snapshot_format"] == 1 and
+              all(record["files"].get(k) == v for k, v in proof["inputs"].items()) and
+              all(f"manifests/v{i}.json" in proof["inputs"]
+                  for i in range(1, proof["contract_version"] + 1)),
+              "Incomplete historical snapshots")
     for seal in set(record["files"].values()):
         check_digest(seal)
         verified(location(s.folder, "objects/"+seal), seal)
@@ -168,6 +176,7 @@ def archive(s: Session, *, plan: str) -> dict:
         require(s.permit, choice, plan)
         require(s.permit, "archive", plan)
         check(hashes(policy(s)) == record["settings"], "Stale archive policy")
+        s.check_revision(record["proof"])
 
     authorize()
     if source.exists():
@@ -207,6 +216,7 @@ def archive(s: Session, *, plan: str) -> dict:
         store.register(plan, {k:"baseline" for k in objects}, "formal-verify", expected=objects)
         for name, path in paths.items():
             verified(path, record["after"][name])
+        authorize()
         s.once("move.json", intent)
         destination.parent.mkdir(parents=True, exist_ok=True)
         authorize()
