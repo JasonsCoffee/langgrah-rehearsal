@@ -1,27 +1,34 @@
 # langgraph-coding-framework
 
-Start with [offline setup](QUICKSTART.md#1-offline-setup). **Before using
-Apply on a target, [configure its planning worktree](QUICKSTART.md#configure-the-target-project).**
-Installing the framework alone leaves ordinary OpenSpec Apply free to
-implement tasks directly. Skip target setup only for framework development
-or the isolated demo.
+**Rehearsal** turns approved game design into production contracts.
+The Architect plans the work. LangGraph coordinates isolated workers,
+verification and independent review. People decide acceptance and
+authorize delivery separately. Unity/C# is the first adapter.
 
-See [backend consolidation](docs/backend-consolidation.md) for optional workers, stage budgets, recovery and Unity host setup.
+M10 demonstrated a synthetic Windows workflow. M11.1 recorded the source
+baseline and improved blocker diagnostics. M11.2 updates these guides.
+Release qualification (M11.3) and repeatable target onboarding (M12)
+remain pending.
 
-Implementation checklist: **61/61 tasks complete**. The framework and Unity
-adapter are implemented; [verification evidence and live-acceptance limits](openspec/changes/archive/2026-11-18-formalize-unity-feature-delivery/verification.md)
-remain explicit. For agent handoff, read [HANDOFF.md](HANDOFF.md) and [AGENTS.md](AGENTS.md).
+| Where do I start? | Follow this route |
+|---|---|
+| Set up a source checkout | [Locked install and offline checks](QUICKSTART.md#1-offline-setup) |
+| Identify the verified revision | [Handoff status and evidence](HANDOFF.md#status) |
+| Choose the Apply workflow | [Framework development](#openspec-workflow-for-framework-development) or [configure the target Harness](QUICKSTART.md#configure-the-target-project) |
+| Check for a trusted execution host | [Provider discovery](QUICKSTART.md#trusted-host-discovery) |
+| Check spending authority | [Limits, reservations and quota](QUICKSTART.md#spending-and-quota) |
+| Choose a demonstration | [Unity prerequisites and live-call boundaries](QUICKSTART.md#3-unity-demonstration) |
+| Recover interrupted work | [Inspect the original run before resuming](QUICKSTART.md#recover-a-stopped-run) |
 
-A **general frame for AI coding**: a LangGraph pipeline that turns an Architect's
-task contract into verified code, in parallel, with a bounded rework loop back to
-the Architect.
+**Before target Apply**, verify routing and a single authorized host for
+either `spec-driven` or `superpowers`. Stop if either check fails. Never
+fall back to direct coding. Installing the framework alone leaves the
+ordinary OpenSpec implementation loop available.
 
-The Architect (Codex + OpenSpec) plans. The graph executes: fan out units,
-enforce file ownership, verify through a gate ladder, and route failures to the
-right loop — implementation defects retried inside, contract defects sent back.
-
-The core is stack-agnostic. Unity/C# is the first adapter; a second stack should be
-an adapter, not a fork.
+Agents should read [AGENTS.md](AGENTS.md), [HANDOFF.md](HANDOFF.md) and
+the [design index](docs/README.md). See [backend consolidation](docs/backend-consolidation.md)
+for worker composition. The [original 61-task demonstration](openspec/changes/archive/2026-11-18-formalize-unity-feature-delivery/verification.md)
+records the initial implementation in November 2026.
 
 ## Design
 
@@ -37,7 +44,10 @@ an adapter, not a fork.
 ## Repository layout
 
 ```
-docs/           frozen design — read this first
+docs/           design, operating procedures and evidence
+openspec/       framework planning, capability specs and archives
+scripts/        maintenance and evidence tools
+tests/          offline regression suite
 contracts/      example task contract (illustrative paths)
 src/            stack-agnostic executor core and Unity adapter
 unity/Editor/   Unity verification and presentation preparation helpers

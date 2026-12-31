@@ -6,10 +6,48 @@ with `uv sync --frozen` after moving a checkout.
 
 ## Status
 
-**M01 offline reference.** Use the [storage compatibility matrix](docs/storage-compatibility.md)
-for the frozen d7a76f5 replay and copy-only recovery limits. The historical live
-checkpoint below remains separate. D-30 through D-32 govern spending and recovery.
-Pending policy proposals confer no new authority.
+**M11 is preparing a release candidate.** M10 completed an owner-accepted
+synthetic Windows study. M11.1 established a source baseline and corrected
+the way blocked checks identify a ref or checkout. This evidence does not
+qualify a release or authorize a real project deployment.
+
+### Identify the checkout
+
+Run `git rev-parse HEAD`, `git status --short -uall` and
+`pnpm exec openspec list` in the selected worktree. Compare the revision
+and pending files with the evidence below. A branch name, an empty change
+list or the Python package version alone cannot establish release status.
+
+| Evidence | Interpretation |
+|---|---|
+| [M01 compatibility](docs/storage-compatibility.md) | Keep `d7a76f5` as the original offline reference. Recover only on authorized copies. |
+| [M10 rehearsal](openspec/changes/archive/2026-12-30-rehearse-end-to-end-production/verification.md), tasks 5.2–5.4 | The measured working tree had parent `a24b993`. The owner accepted assessment `28692516` for this study. The implementation and archive were committed as `334460f`. HEAD participates in the source fingerprint. |
+| [Post-M10 audit](docs/post-m10-readiness-audit.md), findings F1–F6 | `bc44c7a` adds the audit. The same 396 measured inputs explain the differing fingerprints. Preserve the original decision against its original assessment. |
+| [M11.1 baseline](openspec/changes/archive/2026-12-30-establish-release-baseline/verification.md), sections 3.4–3.5 | The observation of the audit handoff covered 1,124 tracked entries and 24 checkouts. Its private receipt describes one point in time. Recheck current state separately. |
+| [W1 correction](openspec/changes/archive/2026-12-30-identify-baseline-blockers/verification.md), OpenSpec Verify | 36 offline checks passed. Diagnostics distinguish affected refs and safe checkout IDs. Existing version-one manifests remained readable. |
+
+At the M11.2 handoff, the M11.1 tool, guide and both archives were local
+additions on `codex/establish-release-baseline`. A checkout of `bc44c7a`
+alone lacks them. Confirm that [the operator guide](docs/release-baseline.md)
+and `scripts/release_baseline.py` exist together before relying on them.
+
+### Scope and next decisions
+
+- M10 traced one authorized feature through restart, revisions, independent
+  review, separate behavior and visual decisions and a local transfer.
+  Its 122 assessment rows include earlier evidence. The study used a private
+  host, a Unity signature adapter and a bounded readiness wait. Its 18 calls
+  are historical usage. Elapsed time, currency and remaining subscription
+  quota were unavailable. An intermittent Windows admission error remains
+  unexplained. Never infer retry permission from a passing rerun.
+- M11.2 refreshes this handoff. M11.3 still needs an exact candidate,
+  independent environments and an isolated rollback drill. Branch promotion,
+  publication and cleanup require separate decisions.
+- M12 covers host installation, readiness diagnostics, Unity integration
+  and independent adoption. A real project still needs its own scope, owner,
+  evidence and budget. Follow the [approved audit](docs/post-m10-readiness-audit.md).
+
+### Earlier live checkpoints
 
 **2026-12-15 · Tested framework revision `0835b0d`.** This revision includes
 the consolidated model backends, subscription coder and Unity CLI transport.
@@ -31,19 +69,17 @@ records the reviewed parent and completion. The [initial checklist](openspec/cha
 closed with 61/61 tasks and four synchronized capability specs.
 Run `pnpm exec openspec list` for current changes.
 
-**Still open.** Demonstrate authenticated finalization of a visual target
-revision and a live nonempty managed-constraint write. A focused delivery
-does not establish full target regression coverage. Preserve the original
-review, evidence and budget when investigating a stopped run.
+**Limits of the earlier target evidence.** That target run did not establish
+authenticated visual finalization, a nonempty managed-constraint write or
+full target regression coverage. Keep its original review and charges intact.
 
 ## Independent review and Verify
 
-The reusable executor now requests an independent final code assessment
-after full-suite success. Its evidence is bound to the human review offer.
-[OpenSpec Verify](docs/delegated-apply.md#openspec-verify) checks that same
-assessment against the completed worktree and reconciled planning tasks.
-Reconfigure existing targets for the new instructions. The earlier live
-rehearsals predate this integration.
+The executor requests independent final code assessment after full-suite
+success. [OpenSpec Verify](docs/delegated-apply.md#openspec-verify) checks
+the evidence against the completed worktree and reconciled planning tasks.
+The December 15 run predates this integration. Approval of a reference,
+acceptance of a candidate, delivery and publication are separate decisions.
 
 ## Current backend integration
 
@@ -74,12 +110,12 @@ The target team handles publication separately from graph completion.
    before Apply. Stop if delegation cannot be verified. Use the [Architect workflow](QUICKSTART.md#4-feature-workflow)
    to scope a new change in the target Harness. The trusted host supplies
    preflight, candidate materialization and authenticated review to
-   `unity_coder.cli.invoke_local`. The base CLI exposes export and status.
+   `unity_coder.cli.invoke_local`. The CLI also exposes host-backed controls and review.
    The [delegated Apply command](docs/delegated-apply.md) routes configured
    targets through an installed host and stops on unavailable execution.
-3. For further rehearsals, choose an outstanding live check above and isolate
-   it from accepted fixtures. For interrupted work, inspect [run status](QUICKSTART.md#5-progress-and-review)
-   and reconcile effects and usage before resuming. The accepted demo is closed.
+3. For interrupted work, [inspect the run](QUICKSTART.md#5-progress-and-review).
+   Preserve worktrees and reconcile effects and reservations before resuming.
+   Keep new demonstrations isolated from historical evidence.
 
 ## Read in this order
 
@@ -168,6 +204,9 @@ ordering and [the CLI guide](docs/unity-cli.md) for host prerequisites.
 7. **Do not reintroduce a dossier-level `defect_class`.** It was a bug.
 
 ## Open items for the human
+
+These are earlier design questions. Use the [current status](#status) to
+prioritize work. Historical tuning values below grant no spending authority.
 
 - Decide how to select an adapter before adding a second stack.
 - Measure convergence and EditMode duration on representative features before

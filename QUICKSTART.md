@@ -4,11 +4,10 @@ Codex + OpenSpec plans the work. LangGraph runs isolated coding units through
 Red–Green–Refactor, with sequential verification and human review. Unity/C# is
 the first adapter. Run commands below from the framework repository root.
 
-**Latest verified workflow (2026-12-15).** Framework revision `0835b0d`
-supported two parallel Gemini 4 Neon Medium coders, an independent Codex
-judge and live Unity CLI checks. A target owner accepted gameplay and visuals
-after a separate display revision. The target Harness records that acceptance.
-See [handoff status](HANDOFF.md#status) for the exact verification limits.
+Start with [checkout identity and evidence](HANDOFF.md#status). M10 exercised
+a private Windows study. Candidate qualification and repeatable target
+onboarding are pending. For framework changes use the [repository workflow](README.md#openspec-workflow-for-framework-development).
+Target features require the separate Harness checks below.
 
 | I want to… | Start here |
 |---|---|
@@ -22,16 +21,26 @@ See [handoff status](HANDOFF.md#status) for the exact verification limits.
 
 ## 1. Offline setup
 
-Prerequisites: Git and uv; Python 3.12 is pinned by the repository. For OpenSpec,
-also install Node.js 22.12+ and pnpm, then use the repository's pinned CLI.
-Unity and model credentials are unnecessary for framework tests.
+Use a source checkout with Git, uv, Python 3.12, Node.js 22.12 or newer
+and pnpm. `.python-version`, `pyproject.toml` and `uv.lock` constrain Python
+to 3.12.x. `package.json` and `pnpm-lock.yaml` select OpenSpec 2.0.0.
+M11.2 observed Git 2.44.0.windows.1, uv 0.13.9, Python 3.12.16, Node
+24.22.3 and pnpm 11.25.0. These exact tool builds are examples.
+
+In a fresh framework environment, install from both locks. The first install
+may download packages. Keep a provisioned host environment separate.
 
 ```powershell
 uv sync --frozen
 pnpm install --frozen-lockfile
 $env:PYTHONUTF8 = '1'
-uv run pytest -q
+uv run --frozen --offline pytest -q
 ```
+
+For cache-only setup substitute `uv sync --frozen --offline` and
+`pnpm install --frozen-lockfile --offline`. Have the interpreter, tools
+and both dependency caches ready. Stop on missing packages and provision
+them through an approved source. Offline tests need no Unity or credentials.
 
 On Windows, the repository's pytest hook gives each session a fresh
 `%USERPROFILE%\.uc\t-<random>\p` directory. This keeps two-digest receipt
@@ -49,10 +58,10 @@ if (Test-Path $base) { throw 'Choose a fresh directory' }
 uv run pytest -q --basetemp=$base
 ```
 
-At the CLI checkpoint, 679 offline tests passed with the existing
-`TestResult` collection warning. Graph discovery listed 13 nodes. Recheck
-locally after changing branches. To inspect OpenSpec work and validate the
-specs, use the pinned CLI.
+For the [M01 compatibility replay](docs/storage-compatibility.md), use
+`uv run --frozen --offline pytest -q tests/test_framework_compatibility.py`.
+Keep the reference checkout clean and replay in fresh private storage.
+For OpenSpec discovery and validation run the following in the framework root.
 
 ```powershell
 pnpm exec openspec list
@@ -100,15 +109,10 @@ server checks graph availability; it does not provision a target or start coding
 and Superpowers skills alone leave the generic implementation loop available.
 Skip this step for framework-only development and the isolated demo.
 
-For the offline M01 gate, see the [storage compatibility matrix](docs/storage-compatibility.md).
-Run `uv run pytest -q tests/test_framework_compatibility.py` after installing
-the pinned dependencies. Keep the reference checkout clean and use a fresh
-private directory outside it for each replay.
-
 1. In a trusted framework checkout, select the target's existing planning
    worktree. This is usually its Harness, the directory **containing**
    `openspec/changes`. Keep the framework and Unity verification host separate.
-2. Install the routing policy once per target. Replace the placeholder first.
+2. With permission to modify the Harness, install its routing policy once. Replace the placeholder first.
 
 ```powershell
 $target = (Resolve-Path -LiteralPath '<target-planning-worktree>' -ErrorAction Stop).Path
@@ -132,7 +136,38 @@ git -C $target status --short -- AGENTS.md openspec/schemas
 Never continue with the generic Apply loop, manual implementation or checkbox
 updates as a workaround.
 
+### Trusted host discovery
+
+List installed entry points in the selected framework environment without
+loading provider code.
+
+```powershell
+uv run --frozen --offline python -c "import importlib.metadata as md; print([p.name for p in md.entry_points(group='unity_coder.apply_hosts')])"
+```
+
+The framework supplies no default Apply host. M11.2 returned `[]`.
+Stop there until an operator provisions a reviewed provider. Require
+exactly one match for `FRAMEWORK_APPLY_HOST`, then check its authority for
+the root, change, run and write scope. A dedicated Unity Editor verifies
+assets and code. It cannot supply the execution provider. Follow the
+[host binding procedure](docs/delegated-apply.md#bind-the-trusted-host)
+and repeat the routing check for the selected schema before dispatch.
+
 ## 2. Model configuration
+
+### Spending and quota
+
+Obtain a fresh grant for the provider, roles, finite calls and token limits.
+Protect capacity for independent final review. Check the shared ledger and
+current subscription quota separately. Missing quota is unknown. Stop if
+availability or authorization cannot be established. Never switch to paid
+API calls or enable credit overages as a fallback.
+
+Where a CLI reports usage only after generation, require explicit consent
+for dispatch accounting. A reservation cannot cap actual generation.
+Charge actual overruns in full and stop for reconciliation. Keep unknown
+usage reserved across restarts. See [backend policies](docs/backend-consolidation.md)
+and [shared ledger](docs/delegated-apply.md#shared-execution-ledger-m03).
 
 ### Subscription coder and independent judge
 
@@ -184,6 +219,15 @@ uv run python -m unity_coder.ai_check
 Keep credentials in `ai.local.toml`; do not put them in contracts or evidence.
 
 ## 3. Unity demonstration
+
+Choose the offline suite above for a check without external tools like
+Unity. The deterministic demo below needs explicit permission to write
+to an isolated Unity project. The production graph additionally requires
+credentials and approved live spending. Neither reproduces the private
+[M10 study](docs/production-rehearsal.md). Its typed signature adapter,
+bounded readiness wait and evidence resolvers required private host setup.
+The [audit](docs/post-m10-readiness-audit.md) distinguishes that readiness
+failure from the unresolved intermittent Windows admission error.
 
 Use an already-open, dedicated verification host with resolved packages and the
 game-local verifier installed. Coding worktrees belong outside its imported
@@ -302,6 +346,22 @@ demonstrates composition for the isolated fixture; a real target must supply its
 own preflight, materialization and human-authentication integration.
 
 ## 5. Progress and review
+
+### Recover a stopped run
+
+Use the read-only controls below first. Compare the original run, contract,
+candidate and frozen inputs with the host, lease and last receipts. Check
+the [baseline record](docs/release-baseline.md) for source identity.
+Reconcile previous effects, pending verification and uncertain charges
+with the owner. Preserve the worktree and ledger on any mismatch. Never
+replay a request merely because the terminal closed.
+
+Only [resume the registered run](docs/delegated-apply.md#resume-a-delegated-run)
+with current authority and an explicit retry decision where required.
+A changed scope needs planning. Under [D-33](docs/decisions.md), exceeding
+the normal three cycles requires a separate fourth-cycle grant after
+settled review and owner revision. Preserve charges and protect a fresh
+review. Acceptance and transfer require separate decisions.
 
 ### Switch between the Architect and CLI
 

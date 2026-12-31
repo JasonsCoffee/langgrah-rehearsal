@@ -8,24 +8,24 @@ runtime — do not conflate them.
 
 ## What this repo is
 
-A general framework for AI coding: an Architect agent emits a task contract, a
-LangGraph pipeline executes it with parallel coding units, enforced file ownership,
-and a verification ladder. Unity/C# is the first adapter, not the subject.
+Rehearsal turns approved design inputs into versioned production contracts.
+The Architect coordinates scope and review. LangGraph executes isolated
+units with enforced ownership and blocking verification. Unity/C# is the
+first adapter. The framework also tracks assets, evidence and delivery.
 
 ## Status
 
-The design is frozen. The original wireframe and its tests were retired.
-`src/unity_coder/` contains the active implementation and `tests/` the offline
-regression suite. The initial OpenSpec change was archived with 61/61 tasks
-complete. Check `pnpm exec openspec list` for subsequent work.
+Read [handoff status](HANDOFF.md#status) before selecting a revision.
+The framework lives in `src/unity_coder/` and its offline suite in `tests/`.
+M10 demonstrated the production lifecycle in a synthetic Windows study.
+M11.1 recorded a point-in-time baseline and resolved W1. Check HEAD and
+pending files because the audit commit alone lacks these additions.
 
-**2026-12-15.** Two parallel Gemini 4 Neon Medium coders and an independent
-Codex judge ran through the exported graph with live Unity CLI verification.
-A target owner accepted gameplay and visuals after a separate display revision.
-The target team integrated and published the feature. The framework review
-gate remained at `awaiting_human_review` for that run. See
-[handoff status](HANDOFF.md#status) for the earlier authenticated pass and
-the remaining live checks.
+M11.2 covers the five guides. Candidate qualification (M11.3) and
+self-service target onboarding (M12) are pending. The [audit](docs/post-m10-readiness-audit.md)
+defines their scope. Preserve settled decisions and previous evidence.
+Do not treat the historical target delivery or study acceptance as
+authorization for another run, transfer, promotion or cleanup.
 
 Keep reusable workers, adapters and synthetic fixtures here. Target planning,
 contracts, launch scripts and acceptance records belong in the target Harness.
@@ -37,7 +37,11 @@ For target features, follow [target setup](QUICKSTART.md#configure-the-target-pr
 before Apply. Verify the effective routing policy and registered host in the
 selected planning worktree. If either is missing, stop before coding. Never
 use the generic Apply loop as a fallback. Framework development retains its
-own OpenSpec workflow.
+own [OpenSpec workflow](README.md#openspec-workflow-for-framework-development).
+For either target schema (`spec-driven` or `superpowers`), require the
+authorized run binding as well as host registration. Check [spending limits](QUICKSTART.md#spending-and-quota)
+before dispatch. On interruption, [inspect and reconcile](QUICKSTART.md#5-progress-and-review)
+before any authorized retry.
 
 ## Milestone worktrees
 

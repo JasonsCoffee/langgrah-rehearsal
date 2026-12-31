@@ -3,9 +3,9 @@
 Adopted design for the Codex/OpenSpec Architect ⇄ LangGraph pipeline. These documents are the
 contract; code is written against them, not the other way round.
 
-Starting cold, or another agent taking over? Read `../HANDOFF.md` first — it gives
-status, reading order, build order and the traps. This file is the index into the
-specs themselves.
+For a handoff, read [current evidence](../HANDOFF.md#status) first.
+Use the [quick start](../QUICKSTART.md) for commands and this index for
+the decisions and procedures behind them.
 
 ## Next-generation architecture
 
@@ -23,7 +23,7 @@ execution remains governed by the adopted specifications below.
 
 [Engineering requirements and acceptance criteria](engineering-requirements.md)
 cover the seven Section 4 problems and three cross-cutting gaps. These are
-approved criteria for future changes.
+the criteria used to assess the roadmap.
 
 [Framework capabilities](framework-capabilities.md) define the target behavior
 and acceptance scenarios for each subsystem. The [traceability matrix](requirements-traceability.md)
@@ -36,11 +36,10 @@ The [storage compatibility matrix](storage-compatibility.md) records the offline
 
 ## Scope
 
-This is a **general frame for AI coding**, not a pipeline for one game. The core —
-contract, ownership, test freeze, defect classes, two loops, budget — is
-stack-agnostic. Unity/C# is the **first adapter**, and the examples throughout
-(`DinerState`, `QueueReorderTests`, `Assets/_Project/...`) are illustration from
-that adapter, not assumptions in the design.
+Rehearsal coordinates game production from approved design to controlled
+delivery. The core owns contracts, task boundaries, frozen tests, review
+and budgets. Unity/C# is the first adapter. Examples such as `DinerState`
+and `QueueReorderTests` illustrate that adapter.
 
 `adapters.md` holds the line. Any Unity reference inside core logic is a bug.
 
@@ -61,15 +60,25 @@ that adapter, not assumptions in the design.
 
 ## Reading order
 
-Start with `boundary-contract.md`. Everything else assumes its vocabulary:
-**unit**, **contract**, **dossier**, **defect class**, **inner loop**, **outer loop**.
+1. Read the [boundary contract](boundary-contract.md) for unit, contract,
+   dossier, defect class and the two loops.
+2. Follow the [architecture and requirements](#next-generation-architecture)
+   through the traceability matrix to the milestone that owns the capability.
+3. Check the [production rehearsal](production-rehearsal.md), [readiness audit](post-m10-readiness-audit.md)
+   and [release baseline](release-baseline.md) for evidence and remaining limits.
+4. For operations follow [delegated Apply](delegated-apply.md),
+   [production controls](delegated-apply.md#shared-production-controls),
+   [recovery](delegated-apply.md#resume-a-delegated-run) and
+   [controlled delivery](controlled-delivery.md). Each action requires its own authority.
 
 ## Status
 
-Application began 2026-11-16. D-19 through D-32 adopt the reviewed extensions;
-the original D-01 through D-18 entries remain unchanged historical decisions.
-HANDOFF.md records actual implementation and acceptance status. The original
-wireframe was retired. The current package contains the active executor.
+M01–M10 culminated in an accepted synthetic Windows rehearsal. M11.1
+recorded baseline evidence and corrected blocker diagnostics. M11.2 covers
+handoff guidance. Candidate qualification (M11.3) and repeatable target
+onboarding (M12) are pending. See [handoff status](../HANDOFF.md#status)
+for the exact revisions and local additions. D-19 through D-33 extend the
+original D-01 through D-18 decisions.
 
 Open items are listed at the end of each document and consolidated in
 `decisions.md`.
