@@ -12,6 +12,7 @@ Target features require the separate Harness checks below.
 | I want to… | Start here |
 |---|---|
 | Install and check the framework | [1. Offline setup](#1-offline-setup) |
+| Compare two complete offline runs | [Optional Asus benchmark](docs/framework-test-execution.md) |
 | Set up a target before Apply | [Configure the target project](#configure-the-target-project) |
 | Configure the coder and judge | [2. Model configuration](#2-model-configuration) |
 | Try the isolated Unity demonstration | [3. Unity demonstration](#3-unity-demonstration) |
