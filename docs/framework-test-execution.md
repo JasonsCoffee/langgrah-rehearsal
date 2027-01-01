@@ -57,6 +57,38 @@ interval. Both runs must pass and each elapsed_ns must be at or below
 unversioned records keep the original strict 15-minute verdict. Use
 their pinned checkout for review. No rounding, averaging, result reuse or manual merging.
 
+## Cancellation readiness checks
+
+The successor freeze keeps the original 210 module ID sets. Of the 249
+historical input paths, only the observation fixture's bytes change.
+The new regression module and helper bring the file inventory to 251.
+Both test modules run exclusively. Keep the earlier checkout and manifest
+together when inspecting historical attempts. A changed fixture, helper
+or runner pin requires fresh review and a fresh full reference before
+optimized execution.
+
+Run these checks in the provisioned offline environment with short
+private scratch. They require real local Git and no Unity or provider.
+
+```powershell
+uv run --offline --no-sync pytest -q tests/test_cancellation_readiness.py tests/test_production_observation_cancel.py
+uv run --offline --no-sync pytest -q tests/test_cancellation_readiness.py tests/test_production_observation_cancel.py tests/test_framework_test_execution.py tests/test_framework_test_budget.py
+```
+
+The first command exercises focused readiness and failure controls.
+The second also checks runner integrity and budget accounting. Neither
+command grants release qualification or replaces the timed Asus pair.
+
+The coding test waits for both distinct green callbacks. Verification
+and heartbeat each wait for the verifier. Readiness has 30 seconds from
+submission, each callback may park for 45 seconds, and completion has
+30 seconds after release. Heartbeat sampling still has three seconds
+after readiness. Each isolated observation runs in its own process with
+a 120-second watchdog. Keep its observation.log in private scratch.
+Preserve the first failure, phase and participant diagnostics. Report
+missing readiness separately from a failure after cancellation. Do not
+reuse partial runs or increase limits in response to a failure.
+
 ## Failure handling
 
 Keep the entire private directory. Inspect attempt files, plan.json,
