@@ -1,5 +1,8 @@
 """Read-only source handoff inventory. See docs/release-baseline.md."""
 import argparse
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager, nullcontext
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from hashlib import sha256
 import hashlib
@@ -12,6 +15,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 
 STUDY = "codex/rehearse-end-to-end-production"
 HANDOFF = "codex/post-m10-readiness"
@@ -54,16 +58,135 @@ def parse(raw: bytes) -> dict:
     return value
 
 
+ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError,
+          subprocess.SubprocessError)
+
+
+def category(exc: Exception, command: bool) -> str:
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return "timeout"
+    if isinstance(exc, subprocess.CalledProcessError):
+        return "exit"
+    if isinstance(exc, PermissionError):
+        return "access"
+    if isinstance(exc, OSError):
+        return "launch" if command else "access"
+    if isinstance(exc, Blocked):
+        return "blocked"
+    return "invalid"
+
+
+class JournalError(Exception):
+    """Keep recording failures distinct from checkout inspection errors."""
+
+
+class Journal:
+    def __init__(self) -> None:
+        self.fd: int | None = None
+        self.origin = time.monotonic()
+        self.sequence = 0
+        self.failure: tuple[Exception, str] | None = None
+
+    def open(self, args: argparse.Namespace, trees: list[dict]) -> None:
+        if args.diagnostics is None:
+            return
+        path = args.diagnostics.absolute()
+        try:
+            require(not path.is_reserved() and ":" not in path.name
+                    and not path.name.endswith((" ", ".")), "unsafe-name")
+            external(path, trees)
+            require(Path(path.name) != Path(".git"), "checkout-marker")
+            if os.name == "nt":
+                # Win32 can silently normalize trailing dots and spaces.
+                for candidate in (path, args.policy, args.out):
+                    require(all(not part.endswith((" ", ".")) and ":" not in part
+                                for part in candidate.absolute().parts[1:]), "alias")
+            require(path not in (args.policy.resolve(), args.out.resolve()), "alias")
+            parent = path.parent.stat()
+            self.fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                              | getattr(os, "O_BINARY", 0), 0o600)
+            # Refuse to write through a parent redirected during exclusive creation.
+            if (not os.path.samestat(parent, path.parent.stat())
+                    or not os.path.samestat(os.fstat(self.fd), path.lstat())):
+                raise JournalError("diagnostics-location")
+            external(path, trees)
+        except (Blocked, OSError, ValueError, RuntimeError) as exc:
+            raise JournalError("diagnostics-location") from exc
+
+    def emit(self, row: dict) -> None:
+        if self.fd is None:
+            return
+        data = encode(row) + b"\n"
+        try:
+            if os.write(self.fd, data) != len(data):
+                raise JournalError("diagnostics-write")
+        except OSError as exc:
+            raise JournalError("diagnostics-write") from exc
+
+    def close(self) -> None:
+        if self.fd is not None:
+            fd, self.fd = self.fd, None
+            try:
+                os.close(fd)
+            except OSError as exc:
+                raise JournalError("diagnostics-write") from exc
+
+    @contextmanager
+    def operation(self, stage: str, tool: str | None = None,
+                  timeout: int | None = None) -> Iterator[dict]:
+        self.sequence += 1
+        row = dict(version=1, seq=self.sequence, stage=stage)
+        if tool:
+            row.update(tool=tool, timeout=timeout)
+        start = time.monotonic()
+        self.emit(dict(row, event="start", offset=start - self.origin))
+        end = dict(row, event="end", outcome="ok")
+        try:
+            yield end
+        except (Blocked, *ERRORS) as exc:
+            kind = category(exc, tool is not None)
+            end["outcome"] = kind
+            for cls in (subprocess.TimeoutExpired, subprocess.CalledProcessError,
+                        PermissionError, FileNotFoundError, OSError, UnicodeError,
+                        ValueError, TypeError, KeyError, AttributeError, RuntimeError, Blocked):
+                if isinstance(exc, cls):
+                    end["error"] = cls.__name__
+                    break
+            for field in ("returncode", "errno", "winerror"):
+                value = getattr(exc, field, None)
+                if type(value) is int:
+                    end[field] = value
+            # Keep the innermost attribution without intercepting more specific
+            # ref and checkout handlers that require the original exception.
+            if self.failure is None or self.failure[0] is not exc:
+                label = f"version-{tool}" if stage == "version" else stage
+                self.failure = exc, f"{label}-{kind}"
+            self.emit(dict(end, elapsed=time.monotonic() - start))
+            raise
+        self.emit(dict(end, elapsed=time.monotonic() - start))
+
+
+_current: ContextVar[Journal | None] = ContextVar("baseline_journal", default=None)
+
+
+def operation(stage: str, tool: str | None = None,
+              timeout: int | None = None) -> AbstractContextManager[dict]:
+    journal = _current.get()
+    return journal.operation(stage, tool, timeout) if journal else nullcontext({})
+
+
 def git(root: Path, *args: str, data: bytes = b"") -> bytes:
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_NO_REPLACE_OBJECTS="1",
                GIT_NO_LAZY_FETCH="1", GIT_OPTIONAL_LOCKS="0")
     for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
                 "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"):
         env.pop(key, None)
-    return subprocess.run(
-        ["git", "-c", "safe.directory="+root.as_posix(), "-c", "core.fsmonitor=false",
-         "-C", str(root), *args], input=data, capture_output=True, check=True,
-        env=env, timeout=90).stdout
+    # The version probe supplies its own more specific operation.
+    with nullcontext() if args == ("--version",) else operation("git", "git", 90):
+        return subprocess.run(
+            ["git", "-c", "safe.directory="+root.as_posix(), "-c", "core.fsmonitor=false",
+             "-C", str(root), *args], input=data, capture_output=True, check=True,
+            env=env, timeout=90).stdout
 
 
 def validate(policy: dict) -> None:
@@ -318,12 +441,26 @@ def custody(owners: dict, trees: list[dict]) -> list[dict]:
 
 
 def environment(root: Path) -> dict:
-    versions = dict(python=platform.python_version(), platform=platform.platform(),
-                    git=git(root, "--version").decode().strip())
+    versions = dict(python=platform.python_version(), platform=platform.platform())
+    with operation("version", "git", 90):
+        versions["git"] = git(root, "--version").decode().strip()
+        if not versions["git"].startswith("git version ") or len(versions["git"].splitlines()) != 1:
+            raise ValueError
     for tool in ("uv", "node", "pnpm"):
-        command = shutil.which(tool)
-        versions[tool] = (subprocess.check_output([command, "--version"], timeout=15,
-                          stderr=subprocess.DEVNULL).decode().strip() if command else None)
+        with operation("version", tool, 15) as observation:
+            command = shutil.which(tool)
+            if not command:
+                observation["outcome"] = "absent"
+                versions[tool] = None
+                continue
+            raw = subprocess.check_output([command, "--version"], timeout=15,
+                                          stderr=subprocess.DEVNULL)
+            value = raw.decode().strip()
+            prefix = {"uv": "uv ", "node": "v", "pnpm": ""}[tool]
+            if (not re.match(r"^[0-9]+[.][0-9]+", value.removeprefix(prefix))
+                    or len(value.splitlines()) != 1):
+                raise ValueError
+            versions[tool] = value
     package = root/"node_modules/@fission-ai/openspec/package.json"
     versions["openspec"] = parse(package.read_bytes())["version"] if package.is_file() else None
     config = git(root, "config", "--list", "-z").split(b"\0")
@@ -375,47 +512,74 @@ def readback_failure(record: dict, current: dict) -> str:
 
 
 def execute(args: argparse.Namespace) -> dict:
-    root = args.repo.resolve(strict=True)
-    trees = registered(root)
-    path = args.out.absolute()
-    external(path, trees)
-    external(args.policy.absolute(), trees)
-    raw = args.policy.read_bytes()
-    policy = parse(raw)
-    validate(policy)
-    stamp = datetime.now(timezone.utc).isoformat()
-    old = None
-    if args.action == "check":
-        old = path.read_bytes()
-        require(sha(old) == args.pin, "manifest-pin")
-        record = parse(old)
-        require(record["version"] == 1, "manifest-version")
-        stamp = record["observed"]
-        require(datetime.fromisoformat(stamp).tzinfo == timezone.utc, "observation-time")
-    else:
-        require(not path.exists() and args.pin is None, "new-output-required")
-    refs = observe(root, policy)
-    work = custody(policy["owners"], trees)
-    details = source(root, policy)
-    result = dict(version=1, observed=stamp, policy=sha(raw), environment=environment(root),
-                  refs={**refs, **lineage(root, policy)}, worktrees=work, **details)
-    final_trees = registered(root)
-    if final_trees != trees:
-        raise Blocked(checkout_failure("checkout-drift", trees, final_trees))
-    final_work = custody(policy["owners"], trees)
-    if final_work != work:
-        raise Blocked(checkout_failure("checkout-drift", work, final_work))
-    require(observe(root, policy) == refs and args.policy.read_bytes() == raw, "observation-drift")
-    payload = encode(result)
-    external(path, trees)
-    if old is None:
-        publish(path, payload)
-    else:
-        require(old == path.read_bytes(), "manifest-drift")
-        if payload != old:
-            raise Blocked(readback_failure(record, result))
-    return dict(state="eligible", scope="baseline-only", pin=sha(payload),
-                source=policy["inventory"], entries=len(details["entries"]), checkouts=len(work))
+    journal = Journal()
+    token = _current.set(journal)
+    try:
+        with operation("registration"):
+            root = args.repo.resolve(strict=True)
+            trees = registered(root)
+            path = args.out.absolute()
+            external(path, trees)
+            external(args.policy.absolute(), trees)
+        journal.open(args, trees)
+        with operation("policy"):
+            raw = args.policy.read_bytes()
+            policy = parse(raw)
+            validate(policy)
+        stamp = datetime.now(timezone.utc).isoformat()
+        old = None
+        with operation("input"):
+            if args.action == "check":
+                old = path.read_bytes()
+                require(sha(old) == args.pin, "manifest-pin")
+                record = parse(old)
+                require(record["version"] == 1, "manifest-version")
+                stamp = record["observed"]
+                require(datetime.fromisoformat(stamp).tzinfo == timezone.utc, "observation-time")
+            else:
+                require(not path.exists() and args.pin is None, "new-output-required")
+        with operation("refs"):
+            refs = observe(root, policy)
+        with operation("custody"):
+            work = custody(policy["owners"], trees)
+        with operation("source"):
+            details = source(root, policy)
+        with operation("environment"):
+            versions = environment(root)
+        with operation("lineage"):
+            result = dict(version=1, observed=stamp, policy=sha(raw), environment=versions,
+                          refs={**refs, **lineage(root, policy)}, worktrees=work, **details)
+        with operation("recheck"):
+            final_trees = registered(root)
+            if final_trees != trees:
+                raise Blocked(checkout_failure("checkout-drift", trees, final_trees))
+            final_work = custody(policy["owners"], trees)
+            if final_work != work:
+                raise Blocked(checkout_failure("checkout-drift", work, final_work))
+            require(observe(root, policy) == refs and args.policy.read_bytes() == raw,
+                    "observation-drift")
+            payload = encode(result)
+            external(path, trees)
+        if old is None:
+            with operation("ready-to-publish"):
+                require(not path.exists(), "new-output-required")
+            journal.close()
+            with operation("publication"):
+                publish(path, payload)
+        else:
+            with operation("readback"):
+                require(old == path.read_bytes(), "manifest-drift")
+                if payload != old:
+                    raise Blocked(readback_failure(record, result))
+        return dict(state="eligible", scope="baseline-only", pin=sha(payload),
+                    source=policy["inventory"], entries=len(details["entries"]), checkouts=len(work))
+    except ERRORS as exc:
+        if journal.failure and journal.failure[0] is exc:
+            raise Blocked(journal.failure[1]) from exc
+        raise
+    finally:
+        _current.reset(token)
+        journal.close()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -424,13 +588,13 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("repo", "policy", "out"):
         parser.add_argument("--"+name, type=Path, required=True)
     parser.add_argument("--pin")
+    parser.add_argument("--diagnostics", type=Path)
     args = parser.parse_args(argv)
     try:
         result = execute(args)
-    except Blocked as exc:
+    except (Blocked, JournalError) as exc:
         result = dict(state="blocked", reason=str(exc))
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError,
-            subprocess.SubprocessError):
+    except ERRORS:
         result = dict(state="blocked", reason="check-inputs-access-and-git")
     print(json.dumps(result, sort_keys=True))
     return 0 if result["state"] == "eligible" else 2

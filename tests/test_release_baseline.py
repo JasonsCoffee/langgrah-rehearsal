@@ -95,6 +95,9 @@ class Study:
                "--repo", str(self.repo), "--policy", str(self.policy), "--out", str(self.out)]
         if pin is not None:
             cmd.extend(["--pin", pin])
+        from uuid import uuid4
+        journal = self.policy.with_name(f"probe-{uuid4().hex}.jsonl")
+        cmd.extend(["--diagnostics", str(journal)])
         result = subprocess.run(cmd, capture_output=True, timeout=120)
         assert result.returncode == (0 if ok else 2), result
         assert not result.stderr

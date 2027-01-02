@@ -41,6 +41,27 @@ uv run --frozen --offline python scripts/release_baseline.py check --repo . --po
 
 Success returns exit 0 with scope baseline-only, the manifest pin, source inventory digest and counts. Share only the redacted summary and documented evidence limits. The private version-one record contains paths, custody identifiers, exact source entries and locks, change fingerprints, environment, observation time, ancestry and evidence references. It contains no pending file bodies. A new observation time changes the manifest pin, even when source is identical. The source digest remains stable across locations.
 
+### Optional private probe journal
+
+For a new investigation, choose a fresh file for each command. Use an existing operator-controlled private directory outside every checkout. Keep that directory stable throughout the command. Protect it from concurrent writers and retain the file with the private command record, including UTC start, exit and end. Supply canonical absolute paths without links, device aliases or alternate streams. An existing destination is never reused.
+
+```powershell
+uv run --offline --no-sync python scripts/release_baseline.py capture --repo $repo --policy $policy --out $manifest --diagnostics $captureLog
+uv run --offline --no-sync python scripts/release_baseline.py check --repo $repo --policy $policy --out $manifest --pin $pin --diagnostics $checkLog
+```
+
+Use the independently saved capture pin in a fresh process. The optional file contains version 1 JSON lines. Match start and end by seq within that file. Offsets and elapsed times are monotonic seconds. Nested durations overlap. An unmatched start means incomplete evidence. Early registration and unsafe location failures can occur before any file exists. Recording ends before publication. A ready-to-publish observation still needs the actual exit and manifest checks. Timings never enter the manifest.
+
+| Example reason | Interpretation |
+|---|---|
+| version-pnpm-timeout | Python reported a timeout on the pnpm version command. The limit remains 15 seconds for uv, node and pnpm and 90 seconds for Git. A Windows child can keep an output pipe open after the launcher times out, so elapsed time can exceed the limit. |
+| version-uv-launch or version-node-access | A resolved tool could not start or access was denied. An optional tool absent during discovery still records null in the manifest. |
+| git-exit or version-git-invalid | A Git command returned a failing status or the Git version response was invalid. More specific checkout and ref reasons retain precedence. |
+| policy-access or policy-invalid | Inspect policy readability or encoding privately. |
+| diagnostics-location or diagnostics-write | Creation was unsafe or failed, or recording could not finish. Preserve partial data and stop. |
+
+The journal carries safe categories and available numeric status only. Keep paths, raw commands and streams private. Neither a slow operation nor a historical check-inputs-access-and-git response establishes a timeout. Never retry automatically or use diagnostic success as qualification evidence.
+
 ## Interpretation and recovery
 
 - Exit 2 means blocked. Check the reason, selected origin, complete local ancestry, declared owners, path safety, access and pin provenance. A checkout identifier is the first 16 hex digits of SHA-256 of its resolved forward-slash path in UTF-8. Resolve it privately.
